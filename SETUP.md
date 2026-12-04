@@ -1,6 +1,6 @@
 # Setup
 
-The site files, the editor, and the GitHub Pages workflow are in this repository. GitHub Pages is on, and `earneddd214.com` is connected. The editor screen loads, and GitHub login still needs the OAuth proxy below.
+The site files, the editor, and the GitHub Pages workflow are in this repository. GitHub Pages is on, `earneddd214.com` is connected, and editor login is set up.
 
 ## Turn on GitHub Pages
 
@@ -43,81 +43,34 @@ Raw HTML in the body is stripped when the site is built. A style tag, a class, o
 
 - The admin page and `admin/config.yml` are published with the site.
 - The config points at `earneddd214/earneddd214-site`, branch `main`.
+- GitHub login is set up. **Login with GitHub** opens the OAuth proxy, then GitHub.
 - Saving in the dashboard commits to `main` as the signed-in GitHub user. That commit runs the Pages workflow. The live page updates when the workflow succeeds, usually within a few minutes.
 
-### What does not work yet
+## Editor login
 
-GitHub login. Decap’s GitHub backend needs a server to hold an OAuth client secret. A GitHub Pages site cannot hold that secret. The proxy source is in [`cms-auth/`](cms-auth/) and is not deployed. No GitHub OAuth app has been created. `base_url` in [`admin/config.yml`](admin/config.yml) is commented out until the proxy has a real address.
+Editor login is set up. Decap CMS cannot keep the GitHub OAuth client secret on this static site, so a Cloudflare Worker holds it.
 
-Until those steps are done, the **Login with GitHub** button will not sign anyone in. With `base_url` commented out, Decap sends that button to `https://api.netlify.com/auth`. That Netlify address is not set up for this repository, so the popup cannot finish.
+- Worker name: `earneddd214-cms-auth`
+- Cloudflare account: `earneddd214official`
+- Proxy: <https://earneddd214-cms-auth.earneddd214official.workers.dev>
+- GitHub OAuth app: `Earned DD214 editor`, owned by the GitHub account `earneddd214`
+- Callback: `https://earneddd214-cms-auth.earneddd214official.workers.dev/callback`
 
-## Finish editor login
+[`admin/config.yml`](admin/config.yml) sets `base_url` to that proxy origin, with no path, and `auth_endpoint` to `auth`. `base_url` is not the website address. Do not change it to `https://earneddd214.com`.
 
-Use a free Cloudflare Workers account for the proxy. Leave the proxy on the `workers.dev` address Cloudflare assigns. Do not attach `earneddd214.com` to it.
+The client id and client secret live only in Cloudflare, as the worker secrets `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. They are not in this repository. To replace the client secret, open the OAuth app on the `earneddd214` GitHub account, generate a new client secret, then store it again with `npx wrangler secret put GITHUB_CLIENT_SECRET` from [`cms-auth/`](cms-auth/) while logged into the `earneddd214official` Cloudflare account. Do not commit the new secret.
 
-The worker requests the `repo` scope when the editor asks for it, which is what Decap CMS sends. A person who logs in can only change repositories that their GitHub account can already write to. Invite each editor under **Settings → Collaborators and teams** with the **Write** role before they log in.
+The worker requests the `repo` scope when the editor asks for it. A person who logs in can only change repositories that their GitHub account can already write to. Invite each editor under **Settings → Collaborators and teams** with the **Write** role before they log in.
 
-### 1. Deploy the proxy once, to learn its address
-
-On a computer where you can log in to Cloudflare:
-
-```bash
-cd cms-auth
-npx wrangler login
-npx wrangler deploy
-```
-
-Wrangler prints an address like `https://earneddd214-cms-auth.<your-subdomain>.workers.dev`. The root of that address should show the sentence `Earned DD214 editor login is running.` Login still fails until the secrets below exist. That is expected.
-
-### 2. Create the GitHub OAuth app
-
-While logged in as the GitHub user that should own the app (the site owner):
-
-1. Open <https://github.com/settings/developers>.
-2. Select **OAuth Apps**, then **New OAuth App**.
-3. **Application name:** `Earned DD214 editor`
-4. **Homepage URL:** `https://earneddd214.com`
-5. **Authorization callback URL:** `https://earneddd214-cms-auth.<your-subdomain>.workers.dev/callback`
-   Use the address from the deploy step, then `/callback`. No trailing path beyond that.
-6. Register the application.
-7. Copy the **Client ID**.
-8. Select **Generate a new client secret** and copy the secret. GitHub shows it once.
-
-Do not commit the client id or the secret. Do not paste them into `config.yml` or into `worker.js`.
-
-### 3. Store the secrets and confirm the proxy
-
-From the `cms-auth` directory, Wrangler prompts for each value:
-
-```bash
-npx wrangler secret put GITHUB_CLIENT_ID
-npx wrangler secret put GITHUB_CLIENT_SECRET
-```
-
-Open `https://earneddd214-cms-auth.<your-subdomain>.workers.dev/auth` in a browser. It should redirect to GitHub’s authorization page for the app you just created. You do not need to approve it yet.
-
-### 4. Point the editor at the proxy
-
-In [`admin/config.yml`](admin/config.yml), uncomment these two lines and replace the host. `base_url` is the origin only, with no path and no trailing slash. `auth_endpoint` stays `auth`.
-
-```yaml
-base_url: https://earneddd214-cms-auth.<your-subdomain>.workers.dev
-auth_endpoint: auth
-```
-
-Commit that change to `main` and wait for **Deploy GitHub Pages** to succeed.
-
-### 5. Sign in and publish a small edit
+To publish an edit:
 
 1. Open <https://earneddd214.com/admin/>.
 2. Select **Login with GitHub** and approve the OAuth app.
-3. Open **Home**, change a sentence, and publish.
+3. Open a page, change the text, and publish.
 4. Confirm a new commit on `main` and a successful Actions run.
-5. Refresh the live home page and confirm the sentence changed.
+5. Refresh the live page and confirm the sentence changed.
 
 If GitHub shows the app but the editor reports that the repository was not found, the signed-in user does not have Write access to `earneddd214/earneddd214-site`.
-
-The proxy was checked for syntax only. The live GitHub redirect cannot be completed from this repository, because it needs the owner’s OAuth app and Cloudflare account.
 
 ## Custom domain
 
@@ -130,6 +83,4 @@ Porkbun DNS for that connection:
 
 The repo-root file `CNAME` contains exactly `earneddd214.com`. [`build.py`](build.py) copies it to the root of the published Pages artifact. `PUBLIC_URL` is `https://earneddd214.com/` and `PROJECT_PREFIX` is empty, so canonical links and the “page not found” page use the domain root. Page links are relative. In [`admin/config.yml`](admin/config.yml), `site_url` and `display_url` are `https://earneddd214.com`.
 
-`base_url` in that same file is not the website address. It is the OAuth proxy origin and stays commented out until the proxy in the section above is deployed. Do not set it to `https://earneddd214.com`.
-
-If an OAuth app is created later, its homepage URL is `https://earneddd214.com`. Its callback stays on the `workers.dev` proxy.
+`base_url` in that same file is the OAuth proxy `https://earneddd214-cms-auth.earneddd214official.workers.dev`, not the website address. Do not set it to `https://earneddd214.com`.

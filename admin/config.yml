@@ -1,5 +1,5 @@
 # Decap CMS. Editors can change page text only.
-# GitHub login does not work until base_url is uncommented. See SETUP.md.
+# GitHub login uses the OAuth proxy in base_url. See SETUP.md.
 # Do not add the stylesheet, templates, or this file to a collection.
 
 backend:
@@ -7,9 +7,9 @@ backend:
   repo: earneddd214/earneddd214-site
   branch: main
   # base_url is the OAuth proxy origin, not the website address.
-  # Leave it commented until cms-auth is deployed. Do not set it to earneddd214.com.
-  # base_url: https://earneddd214-cms-auth.YOUR-SUBDOMAIN.workers.dev
-  # auth_endpoint: auth
+  # Do not set it to earneddd214.com. Secrets stay in Cloudflare.
+  base_url: https://earneddd214-cms-auth.earneddd214official.workers.dev
+  auth_endpoint: auth
 
 publish_mode: simple
 
