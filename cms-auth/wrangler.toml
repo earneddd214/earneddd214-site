@@ -1,0 +1,7 @@
+# OAuth proxy for the Decap CMS editor.
+# Deploy steps are in SETUP.md.
+# Do not add an earneddd214.com route. The domain stays unlinked.
+name = "earneddd214-cms-auth"
+main = "worker.js"
+compatibility_date = "2026-12-04"
+workers_dev = true
