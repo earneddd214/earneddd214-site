@@ -1,0 +1,134 @@
+# Decap CMS. Editors can change page text only.
+# GitHub login does not work until base_url is uncommented. See SETUP.md.
+# Do not add the stylesheet, templates, or this file to a collection.
+
+backend:
+  name: github
+  repo: earneddd214/earneddd214-site
+  branch: main
+  # base_url: https://earneddd214-cms-auth.YOUR-SUBDOMAIN.workers.dev
+  # auth_endpoint: auth
+
+publish_mode: simple
+
+site_url: https://earneddd214.github.io/earneddd214-site
+display_url: https://earneddd214.github.io/earneddd214-site
+
+# Decap requires a media folder. The site build drops images, so this
+# folder cannot be used to change the pages' styling.
+media_folder: uploads
+public_folder: /uploads
+
+collections:
+  - name: pages
+    label: Pages
+    label_singular: Page
+    files:
+      - name: home
+        label: Home
+        file: content/home.md
+        fields:
+          - label: Title
+            name: title
+            widget: string
+          - label: Navigation label
+            name: nav
+            widget: string
+          - label: Summary
+            name: summary
+            widget: text
+            hint: One or two sentences shown under the page title.
+          - label: Body
+            name: body
+            widget: markdown
+            buttons:
+              - bold
+              - italic
+              - link
+              - heading-two
+              - heading-three
+              - quote
+              - bulleted-list
+              - numbered-list
+            hint: Page text only. The stylesheet cannot be edited here. Raw HTML and images are removed when the site is published. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.
+      - name: what-is-a-dd214
+        label: What is a DD214
+        file: content/what-is-a-dd214.md
+        fields:
+          - label: Title
+            name: title
+            widget: string
+          - label: Navigation label
+            name: nav
+            widget: string
+          - label: Summary
+            name: summary
+            widget: text
+            hint: One or two sentences shown under the page title.
+          - label: Body
+            name: body
+            widget: markdown
+            buttons:
+              - bold
+              - italic
+              - link
+              - heading-two
+              - heading-three
+              - quote
+              - bulleted-list
+              - numbered-list
+            hint: Page text only. The stylesheet cannot be edited here. Raw HTML and images are removed when the site is published. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.
+      - name: request-a-copy
+        label: How to request a copy
+        file: content/request-a-copy.md
+        fields:
+          - label: Title
+            name: title
+            widget: string
+          - label: Navigation label
+            name: nav
+            widget: string
+          - label: Summary
+            name: summary
+            widget: text
+            hint: One or two sentences shown under the page title.
+          - label: Body
+            name: body
+            widget: markdown
+            buttons:
+              - bold
+              - italic
+              - link
+              - heading-two
+              - heading-three
+              - quote
+              - bulleted-list
+              - numbered-list
+            hint: Page text only. The stylesheet cannot be edited here. Raw HTML and images are removed when the site is published. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.
+      - name: about
+        label: About and contact
+        file: content/about.md
+        fields:
+          - label: Title
+            name: title
+            widget: string
+          - label: Navigation label
+            name: nav
+            widget: string
+          - label: Summary
+            name: summary
+            widget: text
+            hint: One or two sentences shown under the page title.
+          - label: Body
+            name: body
+            widget: markdown
+            buttons:
+              - bold
+              - italic
+              - link
+              - heading-two
+              - heading-three
+              - quote
+              - bulleted-list
+              - numbered-list
+            hint: Page text only. The stylesheet cannot be edited here. Raw HTML and images are removed when the site is published. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.

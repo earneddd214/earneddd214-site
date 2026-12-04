@@ -1,0 +1,294 @@
+/* Shared site styles. Page text cannot change these rules. */
+
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --text: #1b1916;
+  --muted: #3a342c;
+  --line: #d4cdc0;
+  --accent: #1e3a5f;
+  --notice-bg: #efe6d2;
+  --focus: #1e3a5f;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: auto;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.wrap {
+  width: min(40rem, 100%);
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  transform: translateY(-150%);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.5rem 0.75rem;
+  z-index: 2;
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.site-header .wrap {
+  padding-block: 1rem 0.75rem;
+}
+
+.site-name {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.site-name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-name a:hover,
+.site-name a:focus-visible {
+  text-decoration: underline;
+}
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.25rem;
+}
+
+nav a {
+  display: inline-block;
+  padding-block: 0.4rem;
+  color: var(--accent);
+}
+
+nav a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+main {
+  padding-block: 1.5rem 2.5rem;
+}
+
+.notice {
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--notice-bg);
+  border: 1px solid var(--line);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+}
+
+h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.4rem;
+}
+
+h3,
+h4 {
+  margin: 1.5rem 0 0.4rem;
+  font-size: 1.15rem;
+}
+
+.summary {
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 1.2rem;
+}
+
+p,
+ul,
+ol,
+blockquote,
+pre,
+table {
+  margin-block: 0.75rem 1rem;
+}
+
+ul,
+ol {
+  padding-left: 1.25rem;
+}
+
+li + li {
+  margin-top: 0.25rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:visited {
+  color: var(--accent);
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+blockquote {
+  margin-inline: 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+code,
+pre {
+  font-family: ui-monospace, "Cascadia Code", "Segoe UI Mono", Menlo, Consolas, monospace;
+  font-size: 0.95em;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border: 1px solid var(--line);
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.signup {
+  margin-top: 2.5rem;
+  padding: 1rem 1.1rem 1.15rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.signup h2 {
+  margin-top: 0;
+}
+
+.signup-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+  margin-top: 0.75rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+input,
+button {
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.65rem;
+}
+
+input:disabled,
+button:disabled {
+  color: var(--text);
+  background: #e7e2d8;
+  border: 1px solid #8a8174;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+input::placeholder {
+  color: #3a342c;
+  opacity: 1;
+}
+
+.site-footer {
+  background: var(--notice-bg);
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+}
+
+.site-footer .wrap {
+  padding-block: 1.25rem 1.75rem;
+}
+
+.site-footer p {
+  margin-block: 0.5rem;
+}
+
+@media (max-width: 32rem) {
+  body {
+    font-size: 1.0625rem;
+  }
+
+  h1 {
+    font-size: 1.7rem;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid CanvasText;
+  }
+}
+
+@media print {
+  .skip,
+  nav,
+  .signup {
+    display: none;
+  }
+
+  body,
+  .site-footer,
+  .notice {
+    background: #fff;
+  }
+}
