@@ -1,14 +1,17 @@
 /* Shared site styles. Page text cannot change these rules. */
 
 :root {
-  --bg: #f6f4ef;
-  --surface: #ffffff;
-  --text: #1b1916;
-  --muted: #3a342c;
-  --line: #d4cdc0;
-  --accent: #1e3a5f;
-  --notice-bg: #efe6d2;
-  --focus: #1e3a5f;
+  --bg: #f3efe4;
+  --surface: #faf6ee;
+  --text: #2c3124;
+  --muted: #3f4534;
+  --line: #b7aa90;
+  --accent: #3a5168;
+  --accent-hover: #243848;
+  --notice-bg: #e6dcc4;
+  --focus: #3f4a28;
+  --control-bg: #e3d9c4;
+  --control-border: #7d7564;
 }
 
 *,
@@ -97,6 +100,11 @@ nav a[aria-current="page"] {
   text-decoration: none;
 }
 
+nav a:hover,
+nav a[aria-current="page"]:hover {
+  color: var(--accent-hover);
+}
+
 main {
   padding-block: 1.5rem 2.5rem;
 }
@@ -165,6 +173,7 @@ a:visited {
 }
 
 a:hover {
+  color: var(--accent-hover);
   text-decoration-thickness: 2px;
 }
 
@@ -238,14 +247,14 @@ button {
 input:disabled,
 button:disabled {
   color: var(--text);
-  background: #e7e2d8;
-  border: 1px solid #8a8174;
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
   opacity: 1;
   cursor: not-allowed;
 }
 
 input::placeholder {
-  color: #3a342c;
+  color: var(--muted);
   opacity: 1;
 }
 
@@ -289,6 +298,6 @@ input::placeholder {
   body,
   .site-footer,
   .notice {
-    background: #fff;
+    background: var(--bg);
   }
 }
