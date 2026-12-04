@@ -6,13 +6,15 @@ backend:
   name: github
   repo: earneddd214/earneddd214-site
   branch: main
+  # base_url is the OAuth proxy origin, not the website address.
+  # Leave it commented until cms-auth is deployed. Do not set it to earneddd214.com.
   # base_url: https://earneddd214-cms-auth.YOUR-SUBDOMAIN.workers.dev
   # auth_endpoint: auth
 
 publish_mode: simple
 
-site_url: https://earneddd214.github.io/earneddd214-site
-display_url: https://earneddd214.github.io/earneddd214-site
+site_url: https://earneddd214.com
+display_url: https://earneddd214.com
 
 # Decap requires a media folder. The site build drops images, so this
 # folder cannot be used to change the pages' styling.

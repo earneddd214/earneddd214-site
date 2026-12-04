@@ -4,7 +4,7 @@ A small public website with general information about the DD214. It is not a gov
 
 Page text lives in [`content/`](content/). One stylesheet, [`assets/site.css`](assets/site.css), is shared by every page. The edit screen cannot change it.
 
-After GitHub Pages is turned on, the site is published from `main` at <https://earneddd214.github.io/earneddd214-site/>. Setup, the editor login, and the custom domain are in [SETUP.md](SETUP.md). Do not point `earneddd214.com` at this site until that domain is approved.
+The site is published from `main` at <https://earneddd214.com/>. Setup and the editor login are in [SETUP.md](SETUP.md).
 
 ## Preview locally
 

@@ -23,11 +23,11 @@ DIST = ROOT / "dist"
 TEMPLATE = (ROOT / "templates" / "page.html").read_text(encoding="utf-8")
 SIGNUP = (ROOT / "templates" / "signup.html").read_text(encoding="utf-8")
 
-# GitHub Pages project URL. Relative links in normal pages work both here
-# and, later, on an apex domain. PROJECT_PREFIX is used by the 404 page,
-# because a missing URL can be any depth. See SETUP.md before changing these.
-PUBLIC_URL = "https://earneddd214.github.io/earneddd214-site/"
-PROJECT_PREFIX = "/earneddd214-site"
+# The site is served at the apex domain. Normal pages use relative links.
+# PROJECT_PREFIX is empty so the 404 page uses root-relative paths such as
+# /assets/site.css. A missing URL can be any depth, so those cannot be relative.
+PUBLIC_URL = "https://earneddd214.com/"
+PROJECT_PREFIX = ""
 
 PAGES = [
     {"file": "home.md", "path": "", "signup": True},
@@ -341,8 +341,15 @@ def self_check() -> None:
     public = PUBLIC_URL.rstrip("/")
     if PROJECT_PREFIX and not public.endswith(PROJECT_PREFIX):
         fail("PUBLIC_URL and PROJECT_PREFIX do not match")
-    if (ROOT / "CNAME").exists():
-        fail("CNAME must not be added; the custom domain stays unlinked")
+    if not public.startswith("https://earneddd214.com"):
+        fail("PUBLIC_URL must be the custom domain root")
+    cname_lines = [
+        line.strip()
+        for line in (ROOT / "CNAME").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if cname_lines != ["earneddd214.com"]:
+        fail("CNAME must be a single line: earneddd214.com")
 
 
 def build() -> None:
@@ -406,6 +413,7 @@ def build() -> None:
 
     shutil.copytree(ROOT / "assets", DIST / "assets")
     shutil.copytree(ROOT / "admin", DIST / "admin")
+    shutil.copyfile(ROOT / "CNAME", DIST / "CNAME")
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
 
     built = [output_file(page["path"]) for page in loaded] + [DIST / "404.html"]
@@ -417,6 +425,8 @@ def build() -> None:
             fail(f"{page_file.relative_to(DIST)} contains inline styling")
         if "This is not an official government site." not in text:
             fail(f"{page_file.relative_to(DIST)} is missing the government-site notice")
+        if "/earneddd214-site" in text or "earneddd214.github.io/earneddd214-site" in text:
+            fail(f"{page_file.relative_to(DIST)} still uses the project-site path")
         if 'id="signup-email"' in text:
             signup_pages += 1
             if "disabled" not in text or "Not open yet" not in text:
@@ -425,8 +435,15 @@ def build() -> None:
                 fail("signup form points at an external address")
     if signup_pages != 1:
         fail(f"expected the signup placeholder on one page, found {signup_pages}")
-    if (DIST / "CNAME").exists() or (DIST / "cms-auth").exists():
-        fail("dist contains a file that must not be published")
+    if (DIST / "cms-auth").exists():
+        fail("dist contains the OAuth proxy, which must not be published")
+    published_cname = [
+        line.strip()
+        for line in (DIST / "CNAME").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if published_cname != ["earneddd214.com"]:
+        fail("the Pages artifact is missing CNAME at its root")
     admin_config = (DIST / "admin" / "config.yml").read_text(encoding="utf-8")
     if "assets/site.css" in admin_config or "templates/page.html" in admin_config:
         fail("the editor config lists styling files")

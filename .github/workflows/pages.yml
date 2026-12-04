@@ -1,5 +1,5 @@
-# Publishes to https://earneddd214.github.io/earneddd214-site/
-# Do not add a CNAME file or a custom domain until earneddd214.com is approved.
+# Publishes to https://earneddd214.com/
+# dist/CNAME (copied from the repo root) sets that custom domain on the artifact.
 name: Deploy GitHub Pages
 
 on:
