@@ -6,33 +6,50 @@
   <title>{{DOCUMENT_TITLE}}</title>
   <meta name="description" content="{{SUMMARY}}">
   <link rel="canonical" href="{{CANONICAL}}">
-  <link rel="icon" href="{{ICON_HREF}}" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ASSET_HREF}}">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
-    <div class="wrap">
-      <p class="site-name"><a href="{{HOME_HREF}}">Earned DD214</a></p>
+    <div class="wrap header-bar">
+      <a class="logo" href="/">
+        <img class="logo-mark" src="/assets/logo-mark.svg" width="44" height="55" alt="">
+        <span class="logo-word">EARNED DD214</span>
+      </a>
       <nav aria-label="Primary">
         <ul>
 {{NAV}}
         </ul>
       </nav>
     </div>
+    <div class="accent-stripe" aria-hidden="true"></div>
   </header>
-  <main id="main" class="wrap">
-    <p class="notice">This is not an official government site.</p>
-    <h1>{{TITLE}}</h1>
-    <p class="summary">{{SUMMARY}}</p>
+  <main id="main">
+    <div class="wrap">
+      <p class="notice">This is not an official government site.</p>
+    </div>
+{{HERO}}
+{{HEADING}}
+    <div class="wrap">
 {{BODY}}
 {{SIGNUP}}
+    </div>
   </main>
   <footer class="site-footer">
-    <div class="wrap">
-      <p>Earned DD214 is not affiliated with the Department of Defense, the Department of Veterans Affairs, or the National Archives. For a record about you, use the official sources linked on this site.</p>
-      <p><a href="{{ABOUT_HREF}}">About and contact</a></p>
+    <div class="wrap footer-grid">
+      <img class="footer-mark" src="/assets/logo-mark.svg" width="36" height="45" alt="">
+      <div>
+        <p>Earned DD214 is not affiliated with the Department of Defense, the Department of Veterans Affairs, or the National Archives. For a record about you, use the official sources linked on this site.</p>
+        <p><a href="{{ABOUT_HREF}}">About and contact</a></p>
+      </div>
     </div>
   </footer>
+  <script src="/assets/site.js" defer></script>
 </body>
 </html>

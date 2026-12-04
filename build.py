@@ -22,6 +22,7 @@ CONTENT = ROOT / "content"
 DIST = ROOT / "dist"
 TEMPLATE = (ROOT / "templates" / "page.html").read_text(encoding="utf-8")
 SIGNUP = (ROOT / "templates" / "signup.html").read_text(encoding="utf-8")
+HERO = (ROOT / "templates" / "hero.html").read_text(encoding="utf-8")
 
 # The site is served at the apex domain. Normal pages use relative links.
 # PROJECT_PREFIX is empty so the 404 page uses root-relative paths such as
@@ -206,30 +207,59 @@ def render_markdown(body: str, depth: int) -> str:
     return rewrite_root_links(sanitize(rendered), depth)
 
 
+def decorate_sections(fragment: str) -> str:
+    parts = re.split(r"(?=<h2\b)", fragment.strip())
+    chunks = []
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        if part.startswith("<h2"):
+            chunks.append(f'<section class="card reveal">\n{part}\n</section>')
+        else:
+            chunks.append(f'<div class="reveal">\n{part}\n</div>')
+    return "\n".join(chunks)
+
+
+def heading_html(title: str, summary: str) -> str:
+    return (
+        '  <div class="wrap page-heading reveal">\n'
+        f"    <h1>{html.escape(title)}</h1>\n"
+        f'    <p class="summary">{html.escape(summary)}</p>\n'
+        "  </div>"
+    )
+
+
+def hero_html(title: str, summary: str) -> str:
+    return HERO.replace("{{TITLE}}", html.escape(title)).replace(
+        "{{SUMMARY}}", html.escape(summary)
+    )
+
+
 def page_html(
     *,
-    title: str,
     summary: str,
     document_title: str,
     canonical: str,
     asset_href: str,
-    icon_href: str,
     home_href: str,
     about_href: str,
     nav: str,
+    hero: str,
+    heading: str,
     body: str,
     signup: str,
 ) -> str:
     values = {
-        "TITLE": html.escape(title),
         "SUMMARY": html.escape(summary),
         "DOCUMENT_TITLE": html.escape(document_title),
         "CANONICAL": html.escape(canonical, quote=True),
         "ASSET_HREF": html.escape(asset_href, quote=True),
-        "ICON_HREF": html.escape(icon_href, quote=True),
         "HOME_HREF": html.escape(home_href, quote=True),
         "ABOUT_HREF": html.escape(about_href, quote=True),
         "NAV": nav,
+        "HERO": hero,
+        "HEADING": heading,
         "BODY": body,
         "SIGNUP": signup,
     }
@@ -365,21 +395,22 @@ def build() -> None:
 
     for page in loaded:
         depth = depth_of(page["path"])
-        body = render_markdown(page["body"], depth)
+        body = decorate_sections(render_markdown(page["body"], depth))
         if body:
             body = "    <div class=\"content\">\n" + body + "\n    </div>"
         document_title = page["title"] if page["path"] == "" else f"{page['title']} — Earned DD214"
         canonical = PUBLIC_URL + page["path"]
+        is_home = page["path"] == ""
         html_text = page_html(
-            title=page["title"],
             summary=page["summary"],
             document_title=document_title,
             canonical=canonical,
             asset_href=relativize("assets/site.css", depth),
-            icon_href=relativize("assets/favicon.svg", depth),
             home_href=relativize("", depth),
             about_href=relativize("about/", depth),
             nav=nav_html(loaded, page["path"], lambda path: relativize(path, depth)),
+            hero=hero_html(page["title"], page["summary"]) if is_home else "",
+            heading="" if is_home else heading_html(page["title"], page["summary"]),
             body=body,
             signup=SIGNUP if page["signup"] else "",
         )
@@ -395,15 +426,15 @@ def build() -> None:
         return prefix + "/" + site_path
 
     missing = page_html(
-        title="Page not found",
         summary="That address is not a page on this site.",
         document_title="Page not found — Earned DD214",
         canonical=PUBLIC_URL,
         asset_href=absolute("assets/site.css"),
-        icon_href=absolute("assets/favicon.svg"),
         home_href=absolute(""),
         about_href=absolute("about/"),
         nav=nav_html(loaded, None, absolute),
+        hero="",
+        heading=heading_html("Page not found", "That address is not a page on this site."),
         body='    <div class="content">\n      <p><a href="'
         + html.escape(absolute(""), quote=True)
         + '">Go to the home page</a></p>\n    </div>',
@@ -431,7 +462,8 @@ def build() -> None:
             signup_pages += 1
             if "disabled" not in text or "Not open yet" not in text:
                 fail("signup placeholder can be submitted")
-            if "https://" in text.split('class="signup"', 1)[1].split("</form>", 1)[0]:
+            form = text.split("<form", 1)[1].split("</form>", 1)[0]
+            if "https://" in form:
                 fail("signup form points at an external address")
     if signup_pages != 1:
         fail(f"expected the signup placeholder on one page, found {signup_pages}")
@@ -444,6 +476,13 @@ def build() -> None:
     ]
     if published_cname != ["earneddd214.com"]:
         fail("the Pages artifact is missing CNAME at its root")
+    home_html = (DIST / "index.html").read_text(encoding="utf-8")
+    if "There is no partner program" not in home_html:
+        fail("home page is missing its edited text")
+    if 'href="/request-a-copy/"' not in home_html or "How to request a copy" not in home_html:
+        fail("home page is missing the request-a-copy link")
+    if 'src="/assets/logo-mark.svg"' not in home_html or 'href="/"' not in home_html:
+        fail("home page logo is not a root-relative link")
     admin_config = (DIST / "admin" / "config.yml").read_text(encoding="utf-8")
     if "assets/site.css" in admin_config or "templates/page.html" in admin_config:
         fail("the editor config lists styling files")
