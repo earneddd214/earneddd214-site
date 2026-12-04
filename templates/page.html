@@ -11,41 +11,60 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&amp;family=Oswald:wght@500;600&amp;family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ASSET_HREF}}">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="wrap header-bar">
-      <a class="logo" href="/">
-        <img class="logo-mark" src="/assets/logo-mark.svg" width="44" height="55" alt="">
-        <span class="logo-word">EARNED DD214</span>
-      </a>
-      <nav aria-label="Primary">
-        <ul>
+  <div class="sticky-stack">
+    <p class="topbar">This is not an official government site.</p>
+    <header class="site-header">
+      <div class="wrap header-bar">
+        <a class="logo" href="/">
+          <img class="logo-mark" src="/assets/logo-mark.svg" width="48" height="60" alt="">
+          <span class="logo-word">EARNED DD214</span>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          <span class="nav-toggle-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Menu</span>
+        </button>
+        <nav id="site-nav" class="site-nav" aria-label="Primary">
+          <ul>
 {{NAV}}
-        </ul>
-      </nav>
-    </div>
-    <div class="accent-stripe" aria-hidden="true"></div>
-  </header>
+          </ul>
+        </nav>
+      </div>
+    </header>
+  </div>
   <main id="main">
-    <div class="wrap">
-      <p class="notice">This is not an official government site.</p>
-    </div>
 {{HERO}}
 {{HEADING}}
-    <div class="wrap">
+{{HOME_FEATURES}}
+    <div class="wrap prose" id="content">
 {{BODY}}
 {{SIGNUP}}
     </div>
+{{HOME_REST}}
   </main>
   <footer class="site-footer">
     <div class="wrap footer-grid">
-      <img class="footer-mark" src="/assets/logo-mark.svg" width="36" height="45" alt="">
+      <div class="footer-brand">
+        <a class="logo" href="/">
+          <img class="logo-mark" src="/assets/logo-mark.svg" width="44" height="55" alt="">
+          <span class="logo-word">EARNED DD214</span>
+        </a>
+      </div>
       <div>
         <p>Earned DD214 is not affiliated with the Department of Defense, the Department of Veterans Affairs, or the National Archives. For a record about you, use the official sources linked on this site.</p>
+      </div>
+      <div>
+        <p class="footer-label">Pages</p>
+        <ul class="footer-links">
+{{FOOTER_NAV}}
+        </ul>
+      </div>
+      <div>
+        <p class="footer-label">Contact</p>
         <p><a href="{{ABOUT_HREF}}">About and contact</a></p>
       </div>
     </div>

@@ -23,6 +23,8 @@ DIST = ROOT / "dist"
 TEMPLATE = (ROOT / "templates" / "page.html").read_text(encoding="utf-8")
 SIGNUP = (ROOT / "templates" / "signup.html").read_text(encoding="utf-8")
 HERO = (ROOT / "templates" / "hero.html").read_text(encoding="utf-8")
+HOME_FEATURES = (ROOT / "templates" / "home-features.html").read_text(encoding="utf-8")
+HOME_REST = (ROOT / "templates" / "home-rest.html").read_text(encoding="utf-8")
 
 # The site is served at the apex domain. Normal pages use relative links.
 # PROJECT_PREFIX is empty so the 404 page uses root-relative paths such as
@@ -208,6 +210,15 @@ def render_markdown(body: str, depth: int) -> str:
 
 
 def decorate_sections(fragment: str) -> str:
+    fragment = fragment.replace("<p>Do not ", '<p class="callout">Do not ', 1)
+
+    def mark_list(match: re.Match[str]) -> str:
+        block = match.group(0)
+        if "https://" in block:
+            return block.replace("<ul>", '<ul class="official-links">', 1)
+        return block
+
+    fragment = re.sub(r"<ul>.*?</ul>", mark_list, fragment, flags=re.S)
     parts = re.split(r"(?=<h2\b)", fragment.strip())
     chunks = []
     for part in parts:
@@ -215,6 +226,9 @@ def decorate_sections(fragment: str) -> str:
         if not part:
             continue
         if part.startswith("<h2"):
+            text = re.sub(r"<[^>]+>", "", re.match(r"<h2>(.*?)</h2>", part, re.S).group(1))
+            slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+            part = part.replace("<h2>", f'<h2 id="{html.escape(slug)}">', 1)
             chunks.append(f'<section class="card reveal">\n{part}\n</section>')
         else:
             chunks.append(f'<div class="reveal">\n{part}\n</div>')
@@ -222,11 +236,28 @@ def decorate_sections(fragment: str) -> str:
 
 
 def heading_html(title: str, summary: str) -> str:
+    safe_title = html.escape(title)
     return (
-        '  <div class="wrap page-heading reveal">\n'
-        f"    <h1>{html.escape(title)}</h1>\n"
-        f'    <p class="summary">{html.escape(summary)}</p>\n'
-        "  </div>"
+        '  <section class="page-banner">\n'
+        '    <div class="banner-texture" aria-hidden="true">\n'
+        '      <svg viewBox="0 0 1440 280" preserveAspectRatio="xMidYMid slice" focusable="false">\n'
+        '        <rect width="1440" height="280" fill="#2c3124"/>\n'
+        '        <g fill="none" stroke="#e6dcc4" stroke-width="1.4" opacity="0.4">\n'
+        '          <path d="M-20 80 C 240 20, 420 150, 700 70 S 1160 10, 1480 110"/>\n'
+        '          <path d="M-20 150 C 260 90, 460 220, 760 140 S 1220 70, 1500 180"/>\n'
+        '        </g>\n'
+        '      </svg>\n'
+        "    </div>\n"
+        '    <div class="wrap">\n'
+        '      <nav class="crumbs" aria-label="Breadcrumb">\n'
+        '        <a href="/">Home</a>\n'
+        '        <span aria-hidden="true">/</span>\n'
+        f'        <span aria-current="page">{safe_title}</span>\n'
+        "      </nav>\n"
+        f"      <h1>{safe_title}</h1>\n"
+        f'      <p class="summary">{html.escape(summary)}</p>\n'
+        "    </div>\n"
+        "  </section>"
     )
 
 
@@ -247,6 +278,9 @@ def page_html(
     nav: str,
     hero: str,
     heading: str,
+    home_features: str,
+    home_rest: str,
+    footer_nav: str,
     body: str,
     signup: str,
 ) -> str:
@@ -260,6 +294,9 @@ def page_html(
         "NAV": nav,
         "HERO": hero,
         "HEADING": heading,
+        "HOME_FEATURES": home_features,
+        "HOME_REST": home_rest,
+        "FOOTER_NAV": footer_nav,
         "BODY": body,
         "SIGNUP": signup,
     }
@@ -269,6 +306,16 @@ def page_html(
     if "{{" in output:
         fail("page template has an unfilled placeholder")
     return output
+
+
+def footer_nav(pages: list[dict[str, str]]) -> str:
+    items = []
+    for page in pages:
+        href = "/" if page["path"] == "" else "/" + page["path"]
+        items.append(
+            f'          <li><a href="{html.escape(href, quote=True)}">{html.escape(page["nav"])}</a></li>'
+        )
+    return "\n".join(items)
 
 
 def nav_html(pages: list[dict[str, str]], current: str | None, href_for) -> str:
@@ -292,7 +339,8 @@ def output_file(site_path: str) -> Path:
 def check_links(page_file: Path, text: str) -> None:
     prefix = PROJECT_PREFIX.rstrip("/")
     for href in re.findall(r'href="([^"]*)"', text):
-        if href.startswith(("http://", "https://", "mailto:", "#")):
+        href = href.split("#", 1)[0]
+        if href == "" or href.startswith(("http://", "https://", "mailto:")):
             continue
         if href.startswith("/"):
             if prefix and not (href == prefix or href.startswith(prefix + "/")):
@@ -411,6 +459,9 @@ def build() -> None:
             nav=nav_html(loaded, page["path"], lambda path: relativize(path, depth)),
             hero=hero_html(page["title"], page["summary"]) if is_home else "",
             heading="" if is_home else heading_html(page["title"], page["summary"]),
+            home_features=HOME_FEATURES if is_home else "",
+            home_rest=HOME_REST if is_home else "",
+            footer_nav=footer_nav(loaded),
             body=body,
             signup=SIGNUP if page["signup"] else "",
         )
@@ -435,6 +486,9 @@ def build() -> None:
         nav=nav_html(loaded, None, absolute),
         hero="",
         heading=heading_html("Page not found", "That address is not a page on this site."),
+        home_features="",
+        home_rest="",
+        footer_nav=footer_nav(loaded),
         body='    <div class="content">\n      <p><a href="'
         + html.escape(absolute(""), quote=True)
         + '">Go to the home page</a></p>\n    </div>',

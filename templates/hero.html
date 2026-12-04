@@ -1,18 +1,48 @@
   <section class="hero">
-    <div class="hero-texture" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" focusable="false">
-        <g fill="none" stroke="#e6dcc4" stroke-width="1.5">
-          <path d="M-40 70 C 180 10, 320 150, 520 70 S 900 0, 1260 110"/>
-          <path d="M-40 120 C 200 60, 340 200, 560 120 S 940 40, 1260 160"/>
-          <path d="M-40 180 C 220 110, 380 260, 600 170 S 980 90, 1260 220"/>
-          <path d="M-20 250 C 240 180, 420 330, 660 230 S 1040 150, 1280 280"/>
-          <path d="M-20 320 C 260 250, 460 390, 720 300 S 1080 210, 1300 340"/>
+    <div class="hero-bg" aria-hidden="true">
+      <svg class="hero-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <defs>
+          <linearGradient id="hero-shade" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#3f4a28"/>
+            <stop offset="0.45" stop-color="#2c3124"/>
+            <stop offset="1" stop-color="#1a1e16"/>
+          </linearGradient>
+        </defs>
+        <rect width="1440" height="900" fill="url(#hero-shade)"/>
+        <g fill="#e6dcc4" opacity="0.14">
+          <path d="M1180 80 L1240 40 L1300 80 L1240 200 Z"/>
+          <path d="M70 640 L140 590 L210 640 L140 780 Z"/>
+        </g>
+        <g fill="none" stroke="#e6dcc4" stroke-width="1.4" opacity="0.35">
+          <path d="M-40 160 C 220 40, 380 260, 640 140 S 1100 20, 1500 180"/>
+          <path d="M-40 230 C 240 110, 420 330, 700 200 S 1160 80, 1500 250"/>
+          <path d="M-40 310 C 260 190, 460 420, 760 270 S 1220 150, 1500 340"/>
+          <path d="M-20 420 C 300 300, 520 540, 840 380 S 1280 250, 1520 460"/>
+          <path d="M-20 540 C 320 420, 560 680, 900 500 S 1320 360, 1540 580"/>
+        </g>
+        <g fill="#e6dcc4" opacity="0.28">
+          <path d="M180 120 l4 8 9 1 -7 6 2 9 -8 -4 -8 4 2 -9 -7 -6 9 -1 z"/>
+          <path d="M980 200 l3 6 7 1 -5 5 2 7 -7 -3 -7 3 2 -7 -5 -5 7 -1 z"/>
+          <path d="M1240 520 l5 10 11 1 -8 7 2 11 -10 -5 -10 5 2 -11 -8 -7 11 -1 z"/>
+          <path d="M420 700 l3 6 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1 z"/>
+        </g>
+        <g transform="translate(860 80) scale(7.2)" opacity="0.09" fill="#e6dcc4">
+          <path d="M 16 30 L 40 16 L 64 30 C 68 50 60 70 40 88 C 20 70 12 50 16 30 Z"/>
+          <path d="M 40 34 L 43.9 44.7 L 55.2 45.1 L 46.3 52 L 49.4 62.9 L 40 56.6 L 30.6 62.9 L 33.7 52 L 24.8 45.1 L 36.1 44.7 Z"/>
+        </g>
+        <g opacity="0.18">
+          <path d="M0 760 L1440 640 L1440 900 L0 900 Z" fill="#5a6340"/>
+          <path d="M0 820 L1440 700 L1440 900 L0 900 Z" fill="#e6dcc4"/>
         </g>
       </svg>
     </div>
-    <div class="wrap">
+    <div class="wrap hero-copy">
       <h1>{{TITLE}}</h1>
       <p class="summary">{{SUMMARY}}</p>
-      <p class="hero-action"><a class="button" href="/request-a-copy/">How to request a copy</a></p>
+      <div class="hero-actions">
+        <a class="button" href="/request-a-copy/">How to request a copy</a>
+        <a class="button button-ghost" href="/what-is-a-dd214/">What is a DD214</a>
+      </div>
     </div>
+    <a class="scroll-cue" href="#content"><span class="visually-hidden">What is here</span></a>
   </section>
