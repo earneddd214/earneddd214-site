@@ -19,3 +19,7 @@ Open <http://localhost:8000/>.
 ## Edit page text
 
 Teammates can edit the Markdown files in a browser at `/admin/` once the login steps in SETUP.md are done. Publishing a change commits it to `main`, and GitHub Actions rebuilds the site.
+
+## Blog
+
+Articles are Markdown files in [`content/articles/`](content/articles/). The listing is at `/blog/`. In the editor, leave Draft off to publish an article. Turn Draft on to keep that file off the site. A published article shows up on the next deploy, with no change to the build.

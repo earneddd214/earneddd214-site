@@ -3,14 +3,19 @@
 
 Page text is sanitized so the editor cannot inject markup that changes
 the shared stylesheet. Styling lives only in assets/site.css.
+Images in the four pages are removed. An article may keep a cover image
+and images in its body when they point at uploads/ or an http(s) address.
 """
 
 from __future__ import annotations
 
 import html
+import io
 import re
 import shutil
 import sys
+import tempfile
+from datetime import date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -64,8 +69,25 @@ ALLOWED_TAGS = {
     "sup",
     "sub",
 }
-VOID_TAGS = {"br", "hr"}
+VOID_TAGS = {"br", "hr", "img"}
 SKIP_TAGS = {"script", "style", "iframe", "object", "embed", "link", "meta", "form"}
+BLOG_PATH = "blog/"
+BLOG_TITLE = "Blog"
+BLOG_NAV = "Blog"
+BLOG_SUMMARY = (
+    "General information in article form about the DD214 and related topics."
+)
+PAGE_MARKDOWN_BUTTONS = [
+    "bold",
+    "italic",
+    "link",
+    "heading-two",
+    "heading-three",
+    "quote",
+    "bulleted-list",
+    "numbered-list",
+]
+ARTICLE_FIELDS = ["title", "date", "summary", "cover", "tags", "body", "draft"]
 
 
 def fail(message: str) -> None:
@@ -100,8 +122,9 @@ def safe_href(href: str) -> bool:
 
 
 class Sanitizer(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, allow_images: bool = False) -> None:
         super().__init__(convert_charrefs=True)
+        self.allow_images = allow_images
         self.parts: list[str] = []
         self.stack: list[str | None] = []
         self.skip_depth = 0
@@ -117,8 +140,12 @@ class Sanitizer(HTMLParser):
         if self.skip_depth or tag in SKIP_TAGS:
             if tag in SKIP_TAGS:
                 self.skip_depth += 1
-            if not void:
+            if not void and tag not in VOID_TAGS:
                 self.stack.append(None)
+            return
+        if tag == "img":
+            if self.allow_images:
+                self._emit_image(attrs)
             return
         if tag == "h1":
             tag = "h2"
@@ -143,6 +170,23 @@ class Sanitizer(HTMLParser):
         else:
             self.parts.append(f"<{tag}>")
 
+    def _emit_image(self, attrs: list[tuple[str, str | None]]) -> None:
+        src = ""
+        alt = ""
+        for name, value in attrs:
+            if not value:
+                continue
+            key = name.lower()
+            if key == "src":
+                src = value.strip()
+            elif key == "alt":
+                alt = value
+        if not safe_img_src(src):
+            return
+        self.parts.append(
+            f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(alt, quote=True)}">'
+        )
+
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
         if tag in SKIP_TAGS and self.skip_depth:
@@ -159,8 +203,23 @@ class Sanitizer(HTMLParser):
         self.parts.append(html.escape(data))
 
 
-def sanitize(fragment: str) -> str:
-    cleaner = Sanitizer()
+def safe_img_src(src: str) -> bool:
+    if not src or any(ord(char) < 32 for char in src):
+        return False
+    if any(char in src for char in '\\"<>'):
+        return False
+    lowered = src.lower()
+    if lowered.startswith(("javascript:", "data:", "vbscript:")):
+        return False
+    if src.startswith("/") and not src.startswith("//"):
+        return ".." not in src.split("/")
+    if lowered.startswith(("https://", "http://")):
+        return " " not in src
+    return False
+
+
+def sanitize(fragment: str, allow_images: bool = False) -> str:
+    cleaner = Sanitizer(allow_images=allow_images)
     cleaner.feed(fragment)
     cleaner.close()
     return "".join(cleaner.parts)
@@ -200,13 +259,13 @@ def parse_page(path: Path) -> tuple[dict[str, str], str]:
     return cleaned, body.strip()
 
 
-def render_markdown(body: str, depth: int) -> str:
+def render_markdown(body: str, depth: int, allow_images: bool = False) -> str:
     rendered = markdown.markdown(
         body,
         extensions=["extra", "sane_lists"],
         output_format="html",
     )
-    return rewrite_root_links(sanitize(rendered), depth)
+    return rewrite_root_links(sanitize(rendered, allow_images=allow_images), depth)
 
 
 def decorate_sections(fragment: str) -> str:
@@ -283,6 +342,7 @@ def page_html(
     footer_nav: str,
     body: str,
     signup: str,
+    latest: str,
 ) -> str:
     values = {
         "SUMMARY": html.escape(summary),
@@ -299,6 +359,7 @@ def page_html(
         "FOOTER_NAV": footer_nav,
         "BODY": body,
         "SIGNUP": signup,
+        "LATEST": latest,
     }
     output = TEMPLATE
     for key, value in values.items():
@@ -306,6 +367,342 @@ def page_html(
     if "{{" in output:
         fail("page template has an unfilled placeholder")
     return output
+
+
+def plain_text(value: str) -> str:
+    return " ".join(value.split())
+
+
+def parse_date_text(value: str) -> date | None:
+    raw = value.strip()
+    iso = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+    try:
+        if len(iso) == 10:
+            return date.fromisoformat(iso)
+        return datetime.fromisoformat(iso).date()
+    except ValueError:
+        pass
+    for fmt in ("%B %d, %Y", "%b %d, %Y"):
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def coerce_date(value: object, filename: str) -> date:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        parsed = parse_date_text(value)
+        if parsed is not None:
+            return parsed
+    fail(f"{filename} needs a date, such as 2026-12-17")
+    raise AssertionError("unreachable")
+
+
+def coerce_draft(value: object, filename: str) -> bool:
+    if value is None or value is False:
+        return False
+    if value is True:
+        return True
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "yes", "draft"}:
+            return True
+        if lowered in {"false", "no", "published", ""}:
+            return False
+    fail(f"{filename} has a draft value that is not yes or no")
+    raise AssertionError("unreachable")
+
+
+def coerce_tags(value: object, filename: str) -> list[str]:
+    if value is None:
+        return []
+    items: list[object]
+    if isinstance(value, str):
+        items = value.split(",")
+    elif isinstance(value, list):
+        items = []
+        for item in value:
+            if isinstance(item, str):
+                items.append(item)
+            elif isinstance(item, dict):
+                text = item.get("tag", item.get("name"))
+                if not isinstance(text, str):
+                    fail(f"{filename} has a tag that is not text")
+                items.append(text)
+            else:
+                fail(f"{filename} has a tag that is not text")
+    else:
+        fail(f"{filename} tags must be a list of words")
+        raise AssertionError("unreachable")
+    tags = []
+    for item in items:
+        if not isinstance(item, str):
+            fail(f"{filename} has a tag that is not text")
+        text = plain_text(item)
+        if text:
+            tags.append(text)
+    return tags
+
+
+def cover_path(value: object, filename: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        fail(f"{filename} cover image must be a file path or empty")
+    raw = value.strip()
+    if not raw:
+        return None
+    if raw.startswith("uploads/"):
+        raw = "/" + raw
+    parts = raw.split("/")
+    if (
+        not raw.startswith("/uploads/")
+        or raw.startswith("//")
+        or ".." in parts
+        or any(ord(char) < 32 or char in '"<>' for char in raw)
+    ):
+        fail(f"{filename} cover image must be a file in uploads/")
+    return raw
+
+
+def ensure_cover_file(path: str, filename: str) -> None:
+    uploads = (ROOT / "uploads").resolve()
+    file_path = (ROOT / path.lstrip("/")).resolve()
+    try:
+        file_path.relative_to(uploads)
+    except ValueError:
+        fail(f"{filename} cover image must be a file in uploads/")
+    if not file_path.is_file():
+        fail(f"{filename} cover image was not found at {path}")
+
+
+def format_date(value: date) -> str:
+    return f"{value.strftime('%B')} {value.day}, {value.year}"
+
+
+def split_front_matter(path: Path) -> tuple[dict[str, object], str]:
+    text = path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    if not text.startswith("---\n"):
+        fail(f"{path.name} is missing front matter")
+    end = text.find("\n---\n", 4)
+    if end == -1:
+        fail(f"{path.name} front matter does not close")
+    try:
+        data = yaml.safe_load(text[4:end]) or {}
+    except yaml.YAMLError as exc:
+        fail(f"{path.name} front matter is not valid YAML: {exc}")
+    if not isinstance(data, dict):
+        fail(f"{path.name} front matter must be a mapping")
+    return data, text[end + 5 :].strip()
+
+
+def parse_article(path: Path) -> dict[str, object]:
+    data, body = split_front_matter(path)
+    title = data.get("title")
+    summary = data.get("summary")
+    if not isinstance(title, str) or not plain_text(title):
+        fail(f"{path.name} needs a non-empty title")
+    if not isinstance(summary, str) or not plain_text(summary):
+        fail(f"{path.name} needs a non-empty summary")
+    slug = path.stem
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+        fail(
+            f"{path.name} must use a lowercase hyphenated file name, "
+            "such as 2026-12-17-reading-a-dd214.md"
+        )
+    cover = cover_path(data.get("cover"), path.name)
+    if cover:
+        ensure_cover_file(cover, path.name)
+    return {
+        "title": plain_text(title),
+        "summary": plain_text(summary),
+        "date": coerce_date(data.get("date"), path.name),
+        "draft": coerce_draft(data.get("draft"), path.name),
+        "cover": cover,
+        "tags": coerce_tags(data.get("tags"), path.name),
+        "slug": slug,
+        "body": body,
+        "href": f"/blog/{slug}/",
+        "source": path.name,
+    }
+
+
+def read_articles(folder: Path | None = None) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    folder = CONTENT / "articles" if folder is None else folder
+    published: list[dict[str, object]] = []
+    drafts: list[dict[str, object]] = []
+    if not folder.is_dir():
+        return published, drafts
+    for path in sorted(folder.glob("*.md")):
+        article = parse_article(path)
+        if article["draft"]:
+            drafts.append(article)
+        else:
+            published.append(article)
+    seen: dict[str, str] = {}
+    for article in published + drafts:
+        key = str(article["slug"]).lower()
+        if key in seen:
+            fail(f"{article['source']} repeats the address of {seen[key]}")
+        seen[key] = str(article["source"])
+    published.sort(
+        key=lambda article: (
+            -article["date"].toordinal(),
+            str(article["title"]).lower(),
+            str(article["slug"]),
+        )
+    )
+    return published, drafts
+
+
+def tags_html(tags: list[str]) -> str:
+    if not tags:
+        return ""
+    items = "\n".join(f"            <li>{html.escape(tag)}</li>" for tag in tags)
+    return (
+        '          <ul class="article-tags">\n'
+        f"{items}\n"
+        "          </ul>"
+    )
+
+
+def article_card(article: dict[str, object], heading: str) -> str:
+    cover = article["cover"]
+    cover_class = " has-cover" if cover else ""
+    media = ""
+    if isinstance(cover, str) and cover:
+        src = html.escape(cover, quote=True)
+        media = (
+            '        <span class="article-card-media">'
+            f'<img src="{src}" alt=""></span>\n'
+        )
+    tags = tags_html(article["tags"])  # type: ignore[arg-type]
+    tag_block = f"\n{tags}" if tags else ""
+    href = html.escape(str(article["href"]), quote=True)
+    title = html.escape(str(article["title"]))
+    summary = html.escape(str(article["summary"]))
+    published = article["date"]
+    if not isinstance(published, date):
+        fail(f"{article['source']} is missing a date")
+    date_iso = published.isoformat()
+    date_label = html.escape(format_date(published))
+    return (
+        f'      <li class="article-card{cover_class}">\n'
+        f"{media}"
+        '        <div class="article-card-body">\n'
+        f'          <p class="article-date"><time datetime="{date_iso}">{date_label}</time></p>\n'
+        f'          <{heading}><a class="article-card-link" href="{href}">{title}</a></{heading}>\n'
+        f"          <p>{summary}</p>{tag_block}\n"
+        "        </div>\n"
+        "      </li>"
+    )
+
+
+def blog_listing_body(articles: list[dict[str, object]]) -> str:
+    if not articles:
+        return (
+            '    <div class="content">\n'
+            '      <section class="card empty-articles">\n'
+            "        <h2>No articles yet</h2>\n"
+            "        <p>Published articles will be listed here, newest first.</p>\n"
+            "      </section>\n"
+            "    </div>"
+        )
+    cards = "\n".join(article_card(article, "h2") for article in articles)
+    return (
+        '    <div class="content">\n'
+        '      <ul class="article-list">\n'
+        f"{cards}\n"
+        "      </ul>\n"
+        "    </div>"
+    )
+
+
+def latest_articles_html(articles: list[dict[str, object]]) -> str:
+    chosen = articles[:3]
+    if not chosen:
+        return ""
+    cards = "\n".join(article_card(article, "h3") for article in chosen)
+    return (
+        '    <section class="latest-articles" aria-labelledby="latest-articles-heading">\n'
+        '      <h2 id="latest-articles-heading">Latest articles</h2>\n'
+        '      <ul class="latest-list">\n'
+        f"{cards}\n"
+        "      </ul>\n"
+        '      <p class="latest-more"><a href="/blog/">All articles</a></p>\n'
+        "    </section>"
+    )
+
+
+def article_heading(article: dict[str, object]) -> str:
+    title = html.escape(str(article["title"]))
+    summary = html.escape(str(article["summary"]))
+    published = article["date"]
+    if not isinstance(published, date):
+        fail(f"{article['source']} is missing a date")
+    date_iso = published.isoformat()
+    date_label = html.escape(format_date(published))
+    tags = tags_html(article["tags"])  # type: ignore[arg-type]
+    tag_block = f"{tags}\n" if tags else ""
+    return (
+        '  <section class="page-banner">\n'
+        '    <div class="banner-texture" aria-hidden="true">\n'
+        '      <svg viewBox="0 0 1440 280" preserveAspectRatio="xMidYMid slice" focusable="false">\n'
+        '        <rect width="1440" height="280" fill="#2c3124"/>\n'
+        '        <g fill="none" stroke="#e6dcc4" stroke-width="1.4" opacity="0.4">\n'
+        '          <path d="M-20 80 C 240 20, 420 150, 700 70 S 1160 10, 1480 110"/>\n'
+        '          <path d="M-20 150 C 260 90, 460 220, 760 140 S 1220 70, 1500 180"/>\n'
+        "        </g>\n"
+        "      </svg>\n"
+        "    </div>\n"
+        '    <div class="wrap">\n'
+        '      <nav class="crumbs" aria-label="Breadcrumb">\n'
+        '        <a href="/">Home</a>\n'
+        '        <span aria-hidden="true">/</span>\n'
+        '        <a href="/blog/">Blog</a>\n'
+        '        <span aria-hidden="true">/</span>\n'
+        f'        <span aria-current="page">{title}</span>\n'
+        "      </nav>\n"
+        f'      <p class="article-date"><time datetime="{date_iso}">{date_label}</time></p>\n'
+        f"      <h1>{title}</h1>\n"
+        f"{tag_block}"
+        f'      <p class="summary">{summary}</p>\n'
+        "    </div>\n"
+        "  </section>"
+    )
+
+
+def article_body_html(article: dict[str, object], depth: int) -> str:
+    parts: list[str] = []
+    cover = article["cover"]
+    if isinstance(cover, str) and cover:
+        src = html.escape(cover, quote=True)
+        parts.append(
+            f'    <figure class="article-cover"><img src="{src}" alt=""></figure>'
+        )
+    body = str(article["body"]).strip()
+    if body:
+        rendered = decorate_sections(
+            render_markdown(body, depth, allow_images=True)
+        )
+        if rendered:
+            parts.append('    <div class="content">\n' + rendered + "\n    </div>")
+    return "\n".join(parts)
+
+
+def navigation(pages: list[dict[str, str]]) -> list[dict[str, str]]:
+    entries = [{"path": page["path"], "nav": page["nav"]} for page in pages]
+    insert_at = next(
+        (index for index, entry in enumerate(entries) if entry["path"] == "about/"),
+        len(entries),
+    )
+    entries.insert(insert_at, {"path": BLOG_PATH, "nav": BLOG_NAV})
+    return entries
 
 
 def footer_nav(pages: list[dict[str, str]]) -> str:
@@ -397,6 +794,267 @@ def check_colors() -> None:
             fail(f"contrast {foreground} on {background} is {ratio:.2f}, below 4.5")
 
 
+def check_images(page_file: Path, text: str) -> None:
+    for src in re.findall(r'<img\b[^>]*\bsrc="([^"]*)"', text):
+        if src.startswith(("http://", "https://")):
+            continue
+        if not src.startswith("/"):
+            fail(f"{page_file.relative_to(DIST)} has a non-root image {src}")
+        rel = src.split("?", 1)[0].split("#", 1)[0].lstrip("/")
+        target = (DIST / rel).resolve()
+        try:
+            target.relative_to(DIST.resolve())
+        except ValueError:
+            fail(f"{page_file.relative_to(DIST)} image escapes the site: {src}")
+        if not target.is_file():
+            fail(f"{page_file.relative_to(DIST)} image is missing: {src}")
+
+
+def validate_cms_config() -> None:
+    path = ROOT / "admin" / "config.yml"
+    try:
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        fail(f"editor config is not valid YAML: {exc}")
+    if not isinstance(config, dict):
+        fail("editor config must be a mapping")
+    expected_backend = {
+        "name": "github",
+        "repo": "earneddd214/earneddd214-site",
+        "branch": "main",
+        "base_url": "https://earneddd214-cms-auth.earneddd214official.workers.dev",
+        "auth_endpoint": "auth",
+    }
+    if config.get("backend") != expected_backend:
+        fail("editor backend settings changed")
+    if config.get("publish_mode") != "simple":
+        fail("editor publish mode changed")
+    if (
+        config.get("site_url") != "https://earneddd214.com"
+        or config.get("display_url") != "https://earneddd214.com"
+    ):
+        fail("editor site address changed")
+    if config.get("media_folder") != "uploads" or config.get("public_folder") != "/uploads":
+        fail("editor media folder changed")
+    collections = config.get("collections")
+    names = [
+        item.get("name") if isinstance(item, dict) else None
+        for item in collections
+    ] if isinstance(collections, list) else []
+    if names != ["pages", "articles"]:
+        fail("editor collections must be Pages, then Articles")
+    pages, articles = collections
+    if pages.get("label") != "Pages" or "folder" in pages or pages.get("create") is True:
+        fail("the page editor must stay a fixed list of pages")
+    expected_files = [
+        ("home", "Home", "content/home.md"),
+        ("what-is-a-dd214", "What is a DD214", "content/what-is-a-dd214.md"),
+        ("request-a-copy", "How to request a copy", "content/request-a-copy.md"),
+        ("about", "About and contact", "content/about.md"),
+    ]
+    files = pages.get("files")
+    if not isinstance(files, list) or len(files) != len(expected_files):
+        fail("the page editor no longer lists the four pages")
+    for entry, expected in zip(files, expected_files):
+        if (entry.get("name"), entry.get("label"), entry.get("file")) != expected:
+            fail("a page entry in the editor changed")
+        fields = entry.get("fields")
+        if not isinstance(fields, list):
+            fail(f"{expected[1]} is missing editor fields")
+        found = [(field.get("name"), field.get("widget")) for field in fields]
+        if found != [("title", "string"), ("nav", "string"), ("summary", "text"), ("body", "markdown")]:
+            fail(f"{expected[1]} editor fields changed")
+        for field in fields:
+            if field.get("required") is False:
+                fail(f"{expected[1]} has an optional field")
+        buttons = fields[-1].get("buttons")
+        if buttons != PAGE_MARKDOWN_BUTTONS or "image" in buttons:
+            fail(f"{expected[1]} text toolbar changed")
+    if articles.get("label") != "Articles" or articles.get("label_singular") != "Article":
+        fail("the article editor must be labeled Articles")
+    if articles.get("folder") != "content/articles":
+        fail("articles must be saved in content/articles")
+    if articles.get("create") is not True or articles.get("delete") is not True:
+        fail("the article editor must let an editor add and delete articles")
+    if articles.get("extension") != "md" or articles.get("format") != "frontmatter":
+        fail("articles must be Markdown with front matter")
+    if articles.get("slug") != "{{year}}-{{month}}-{{day}}-{{slug}}":
+        fail("article file names must include the date and the title")
+    if articles.get("identifier_field") != "title":
+        fail("article entries must be identified by title")
+    if articles.get("summary") != "{{title}}":
+        fail("the article list in the editor must show the title")
+    if articles.get("sortable_fields") != ["date", "title"]:
+        fail("articles must be sortable by date and title")
+    if articles.get("view_filters") != [
+        {"label": "Drafts", "field": "draft", "pattern": True},
+        {"label": "Published", "field": "draft", "pattern": False},
+    ]:
+        fail("article draft filters changed")
+    fields = articles.get("fields")
+    if not isinstance(fields, list) or [field.get("name") for field in fields] != ARTICLE_FIELDS:
+        fail("Articles fields must be title, date, summary, cover, tags, body, and draft")
+    by_name = {field["name"]: field for field in fields}
+
+    def is_required(field: dict[str, object]) -> bool:
+        return field.get("required", True) is True
+
+    title = by_name["title"]
+    if title.get("widget") != "string" or not is_required(title):
+        fail("article title must be required text")
+    posted = by_name["date"]
+    if (
+        posted.get("widget") != "datetime"
+        or not is_required(posted)
+        or         posted.get("date_format") != "YYYY-MM-DD"
+        or posted.get("time_format") is not False
+        or posted.get("picker_utc") is not True
+        or posted.get("default") != "{{now}}"
+    ):
+        fail("article date must be a date, stored as YYYY-MM-DD")
+    summary = by_name["summary"]
+    if summary.get("widget") != "text" or not is_required(summary):
+        fail("article summary must be required text")
+    cover = by_name["cover"]
+    if cover.get("widget") != "image" or is_required(cover):
+        fail("article cover image must be optional")
+    tags = by_name["tags"]
+    if tags.get("widget") != "list" or is_required(tags):
+        fail("article tags must be an optional list")
+    body = by_name["body"]
+    if body.get("widget") != "markdown" or not is_required(body):
+        fail("article body must be required Markdown")
+    if body.get("buttons") != PAGE_MARKDOWN_BUTTONS + ["image"]:
+        fail("article text toolbar must match the pages, plus images")
+    draft = by_name["draft"]
+    if (
+        draft.get("widget") != "boolean"
+        or is_required(draft)
+        or draft.get("default") is not False
+    ):
+        fail("Draft must be optional and off by default, so a new article is published")
+
+
+def expect_fail(action, label: str) -> None:
+    captured = io.StringIO()
+    previous = sys.stderr
+    sys.stderr = captured
+    try:
+        action()
+    except SystemExit:
+        return
+    finally:
+        sys.stderr = previous
+    fail(f"expected a build error: {label}")
+
+
+def check_article_rules() -> None:
+    sample_img = (
+        '<p><img src="/uploads/a.jpg" alt="Cover" onerror="alert(1)"></p>'
+        '<img src="javascript:alert(1)" alt="x">'
+    )
+    plain = sanitize(sample_img, allow_images=False)
+    if "<img" in plain:
+        fail("pages must drop images")
+    rich = sanitize(sample_img, allow_images=True)
+    if 'src="/uploads/a.jpg"' not in rich or "onerror" in rich or "javascript:" in rich:
+        fail(f"article images were not limited to safe attributes: {rich}")
+    if 'alt="Cover"' not in rich:
+        fail("article image alt text was dropped")
+    if coerce_date("2026-12-17T15:04:05.000Z", "t.md").isoformat() != "2026-12-17":
+        fail("ISO article dates were not read")
+    if coerce_date("December 17, 2026", "t.md").isoformat() != "2026-12-17":
+        fail("written article dates were not read")
+    if coerce_draft(None, "t.md") or coerce_draft("false", "t.md") or not coerce_draft("true", "t.md"):
+        fail("draft flag was not read")
+    if coerce_tags("records, benefits", "t.md") != ["records", "benefits"]:
+        fail("comma separated tags were not read")
+    if cover_path("uploads/photo.jpg", "t.md") != "/uploads/photo.jpg":
+        fail("cover path was not normalized")
+    expect_fail(lambda: cover_path("../secret.jpg", "t.md"), "cover path escape")
+    expect_fail(lambda: cover_path("/assets/logo.svg", "t.md"), "cover outside uploads")
+    expect_fail(
+        lambda: ensure_cover_file("/uploads/missing-cover-xyz.jpg", "t.md"),
+        "missing cover",
+    )
+    uploads = ROOT / "uploads"
+    created_dir = not uploads.exists()
+    if created_dir:
+        uploads.mkdir()
+    sample = uploads / "build-check-cover.jpg"
+    sample.write_bytes(b"not an image")
+    try:
+        normalized = cover_path("/uploads/build-check-cover.jpg", "t.md")
+        if normalized != "/uploads/build-check-cover.jpg":
+            fail("cover path changed")
+        ensure_cover_file(normalized or "", "t.md")
+    finally:
+        sample.unlink(missing_ok=True)
+        if created_dir and uploads.is_dir() and not any(uploads.iterdir()):
+            uploads.rmdir()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / "2026-01-02-draft-sample.md").write_text(
+            "---\n"
+            "title: Draft sample should stay off the site\n"
+            "date: 2026-01-02\n"
+            "summary: This draft must not be published.\n"
+            "draft: true\n"
+            "---\n"
+            "Draft body.\n",
+            encoding="utf-8",
+        )
+        (folder / "2026-03-04-public-sample.md").write_text(
+            "---\n"
+            "title: March note\n"
+            "date: 2026-03-04\n"
+            "summary: A public summary.\n"
+            "draft: false\n"
+            "tags:\n"
+            "  - records\n"
+            "---\n"
+            "Public body.\n",
+            encoding="utf-8",
+        )
+        (folder / "2026-05-06-newer-sample.md").write_text(
+            "---\n"
+            "title: May note\n"
+            "date: 2026-05-06\n"
+            "summary: A newer summary.\n"
+            "---\n"
+            "Newer body.\n",
+            encoding="utf-8",
+        )
+        published, drafts = read_articles(folder)
+        slugs = [item["slug"] for item in published]
+        if slugs != ["2026-05-06-newer-sample", "2026-03-04-public-sample"]:
+            fail(f"articles were not listed newest first, with drafts removed: {slugs}")
+        if len(drafts) != 1 or drafts[0]["title"] != "Draft sample should stay off the site":
+            fail("draft article was not kept off the list")
+        empty = blog_listing_body([])
+        if "<h2>No articles yet</h2>" not in empty or "May note" in empty:
+            fail("empty blog state is wrong")
+        filled = blog_listing_body(published)
+        if "empty-articles" in filled or filled.index("May note") > filled.index("March note"):
+            fail("blog list order is wrong")
+        home = latest_articles_html(published)
+        if "Latest articles" not in home or "May note" not in home or "March note" not in home:
+            fail("home teaser is missing articles")
+        if latest_articles_html([]) != "":
+            fail("home teaser should be omitted when there are no articles")
+        bad = folder / "Bad Name.md"
+        bad.write_text(
+            "---\n"
+            "title: Bad\n"
+            "date: 2026-01-01\n"
+            "summary: Bad file name.\n"
+            "---\n",
+            encoding="utf-8",
+        )
+        expect_fail(lambda: parse_article(bad), "unsafe article file name")
+
+
 def self_check() -> None:
     sample = (
         '<p style="color:red" onclick="alert(1)">Hi</p>'
@@ -428,6 +1086,8 @@ def self_check() -> None:
     ]
     if cname_lines != ["earneddd214.com"]:
         fail("CNAME must be a single line: earneddd214.com")
+    validate_cms_config()
+    check_article_rules()
 
 
 def build() -> None:
@@ -440,6 +1100,8 @@ def build() -> None:
     for spec in PAGES:
         meta, body = parse_page(CONTENT / spec["file"])
         loaded.append({**spec, **meta, "body": body})
+    nav_entries = navigation(loaded)
+    articles, drafts = read_articles()
 
     for page in loaded:
         depth = depth_of(page["path"])
@@ -456,18 +1118,77 @@ def build() -> None:
             asset_href=relativize("assets/site.css", depth),
             home_href=relativize("", depth),
             about_href=relativize("about/", depth),
-            nav=nav_html(loaded, page["path"], lambda path: relativize(path, depth)),
+            nav=nav_html(nav_entries, page["path"], lambda path: relativize(path, depth)),
             hero=hero_html(page["title"], page["summary"]) if is_home else "",
             heading="" if is_home else heading_html(page["title"], page["summary"]),
             home_features=HOME_FEATURES if is_home else "",
             home_rest=HOME_REST if is_home else "",
-            footer_nav=footer_nav(loaded),
+            footer_nav=footer_nav(nav_entries),
             body=body,
             signup=SIGNUP if page["signup"] else "",
+            latest=latest_articles_html(articles) if is_home else "",
         )
         dest = output_file(page["path"])
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(html_text, encoding="utf-8")
+
+    blog_depth = depth_of(BLOG_PATH)
+    blog_file = output_file(BLOG_PATH)
+    blog_file.parent.mkdir(parents=True, exist_ok=True)
+    blog_file.write_text(
+        page_html(
+            summary=BLOG_SUMMARY,
+            document_title=f"{BLOG_TITLE} — Earned DD214",
+            canonical=PUBLIC_URL + BLOG_PATH,
+            asset_href=relativize("assets/site.css", blog_depth),
+            home_href=relativize("", blog_depth),
+            about_href=relativize("about/", blog_depth),
+            nav=nav_html(
+                nav_entries,
+                BLOG_PATH,
+                lambda path: relativize(path, blog_depth),
+            ),
+            hero="",
+            heading=heading_html(BLOG_TITLE, BLOG_SUMMARY),
+            home_features="",
+            home_rest="",
+            footer_nav=footer_nav(nav_entries),
+            body=blog_listing_body(articles),
+            signup="",
+            latest="",
+        ),
+        encoding="utf-8",
+    )
+
+    for article in articles:
+        site_path = f"blog/{article['slug']}/"
+        depth = depth_of(site_path)
+        dest = output_file(site_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(
+            page_html(
+                summary=str(article["summary"]),
+                document_title=f"{article['title']} — Earned DD214",
+                canonical=PUBLIC_URL + site_path,
+                asset_href=relativize("assets/site.css", depth),
+                home_href=relativize("", depth),
+                about_href=relativize("about/", depth),
+                nav=nav_html(
+                    nav_entries,
+                    BLOG_PATH,
+                    lambda path, depth=depth: relativize(path, depth),
+                ),
+                hero="",
+                heading=article_heading(article),
+                home_features="",
+                home_rest="",
+                footer_nav=footer_nav(nav_entries),
+                body=article_body_html(article, depth),
+                signup="",
+                latest="",
+            ),
+            encoding="utf-8",
+        )
 
     prefix = PROJECT_PREFIX.rstrip("/")
 
@@ -483,29 +1204,40 @@ def build() -> None:
         asset_href=absolute("assets/site.css"),
         home_href=absolute(""),
         about_href=absolute("about/"),
-        nav=nav_html(loaded, None, absolute),
+        nav=nav_html(nav_entries, None, absolute),
         hero="",
         heading=heading_html("Page not found", "That address is not a page on this site."),
         home_features="",
         home_rest="",
-        footer_nav=footer_nav(loaded),
+        footer_nav=footer_nav(nav_entries),
         body='    <div class="content">\n      <p><a href="'
         + html.escape(absolute(""), quote=True)
         + '">Go to the home page</a></p>\n    </div>',
         signup="",
+        latest="",
     )
     (DIST / "404.html").write_text(missing, encoding="utf-8")
 
     shutil.copytree(ROOT / "assets", DIST / "assets")
     shutil.copytree(ROOT / "admin", DIST / "admin")
+    uploads = ROOT / "uploads"
+    if uploads.exists():
+        if not uploads.is_dir():
+            fail("uploads must be a folder")
+        shutil.copytree(uploads, DIST / "uploads")
     shutil.copyfile(ROOT / "CNAME", DIST / "CNAME")
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
 
-    built = [output_file(page["path"]) for page in loaded] + [DIST / "404.html"]
+    built = [output_file(page["path"]) for page in loaded]
+    built.append(DIST / "blog" / "index.html")
+    for article in articles:
+        built.append(DIST / "blog" / str(article["slug"]) / "index.html")
+    built.append(DIST / "404.html")
     signup_pages = 0
     for page_file in built:
         text = page_file.read_text(encoding="utf-8")
         check_links(page_file, text)
+        check_images(page_file, text)
         if "<style" in text.lower() or " style=" in text.lower():
             fail(f"{page_file.relative_to(DIST)} contains inline styling")
         if "This is not an official government site." not in text:
@@ -540,6 +1272,51 @@ def build() -> None:
     admin_config = (DIST / "admin" / "config.yml").read_text(encoding="utf-8")
     if "assets/site.css" in admin_config or "templates/page.html" in admin_config:
         fail("the editor config lists styling files")
+    blog_page = (DIST / "blog" / "index.html").read_text(encoding="utf-8")
+    if 'href="../blog/" aria-current="page"' not in blog_page:
+        fail("blog page does not mark Blog as the current page")
+    if 'href="blog/">Blog</a>' not in home_html:
+        fail("home page is missing the Blog link")
+    if 'href="blog/" aria-current="page"' in home_html:
+        fail("home page marks Blog as the current page")
+    if not articles:
+        if "<h2>No articles yet</h2>" not in blog_page or "empty-articles" not in blog_page:
+            fail("blog page is missing the empty state")
+        if "Latest articles" in home_html:
+            fail("home page shows an articles teaser when there are no articles")
+    else:
+        if "empty-articles" in blog_page or "<h2>No articles yet</h2>" in blog_page:
+            fail("blog page shows the empty state while articles exist")
+        positions = [blog_page.index(str(article["href"])) for article in articles]
+        if positions != sorted(positions):
+            fail("blog list is not newest first")
+        if "Latest articles" not in home_html:
+            fail("home page is missing the latest articles teaser")
+        teaser = home_html.split('id="latest-articles-heading"', 1)[1].split("</section>", 1)[0]
+        for article in articles[:3]:
+            if str(article["href"]) not in teaser:
+                fail("home teaser is missing an article")
+        for article in articles[3:]:
+            if str(article["href"]) in teaser:
+                fail("home teaser lists more than three articles")
+    for article in articles:
+        page_text = (DIST / "blog" / str(article["slug"]) / "index.html").read_text(encoding="utf-8")
+        if str(article["title"]) not in page_text or str(article["summary"]) not in page_text:
+            fail(f"{article['source']} page is missing its title or summary")
+        posted = article["date"]
+        if not isinstance(posted, date) or format_date(posted) not in page_text:
+            fail(f"{article['source']} page is missing its date")
+        if 'href="../../blog/" aria-current="page"' not in page_text:
+            fail(f"{article['source']} does not mark Blog as the current page")
+        if article["cover"] and str(article["cover"]) not in page_text:
+            fail(f"{article['source']} page is missing its cover image")
+        if str(article["href"]) not in blog_page:
+            fail(f"{article['source']} is missing from the blog list")
+    for draft in drafts:
+        if (DIST / "blog" / str(draft["slug"]) / "index.html").exists():
+            fail(f"draft {draft['source']} was published")
+        if str(draft["href"]) in blog_page or str(draft["href"]) in home_html:
+            fail(f"draft {draft['source']} is linked from the site")
 
 
 if __name__ == "__main__":
