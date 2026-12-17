@@ -23,7 +23,9 @@ Editors change Markdown in [`content/`](content/), not the HTML. The dashboard i
 
 <https://earneddd214.com/admin/>
 
-The dashboard lists four pages: Home, What is a DD214, How to request a copy, and About and contact. Each page has a title, a navigation label, a short summary, and the body. Page addresses stay fixed. The dashboard cannot add a page.
+The dashboard lists four pages: Home, What is a DD214, How to request a copy, and About and contact. Each page has a title, a navigation label, a short summary, and the body. Page addresses stay fixed. The dashboard cannot add another one of these pages.
+
+The dashboard also lists Articles. An editor can add, edit, and delete articles there. Each article has a title, a date, a short summary, an optional cover image, optional tags, and the body. Saving an article commits a Markdown file under `content/articles/`. The next Pages build lists published articles on `/blog/`, newest first. Leave Draft off to publish. Turn Draft on to keep that article off the site. A draft is still in the dashboard, and it is not a page visitors can open.
 
 These are not in the dashboard, so an editor cannot change them there:
 
@@ -33,7 +35,7 @@ These are not in the dashboard, so an editor cannot change them there:
 
 The signup stays disabled on purpose. Publishing from the dashboard cannot turn it into a working form.
 
-Decap requires a media folder, so the config names `uploads/`. The editor's text toolbar has no image button. If an image is typed into the Markdown anyway, the build removes it. That folder is not a way to change the stylesheet.
+Decap requires a media folder, so the config names `uploads/`. The page editor's text toolbar has no image button. If an image is typed into a page anyway, the build removes it. An article can have a cover image, and the article toolbar can insert images. Those files are published from `uploads/`. Uploaded images are not a way to change the stylesheet.
 
 A person with Write access to the GitHub repository can still edit the stylesheet by editing files on GitHub. The dashboard itself does not offer those files. Give text-only teammates the Write role only if that leftover path is acceptable. GitHub has no separate “dashboard only” role.
 

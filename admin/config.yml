@@ -1,4 +1,4 @@
-# Decap CMS. Editors can change page text only.
+# Decap CMS. Editors can change page text and publish articles.
 # GitHub login uses the OAuth proxy in base_url. See SETUP.md.
 # Do not add the stylesheet, templates, or this file to a collection.
 
@@ -16,8 +16,9 @@ publish_mode: simple
 site_url: https://earneddd214.com
 display_url: https://earneddd214.com
 
-# Decap requires a media folder. The site build drops images, so this
-# folder cannot be used to change the pages' styling.
+# Decap requires a media folder. Images typed into the four pages are
+# removed when the site is built. Article cover images, and images in an
+# article body, are published from this folder. It cannot change the stylesheet.
 media_folder: uploads
 public_folder: /uploads
 
@@ -134,3 +135,70 @@ collections:
               - bulleted-list
               - numbered-list
             hint: Page text only. The stylesheet cannot be edited here. Raw HTML and images are removed when the site is published. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.
+  - name: articles
+    label: Articles
+    label_singular: Article
+    folder: content/articles
+    create: true
+    delete: true
+    extension: md
+    format: frontmatter
+    slug: "{{year}}-{{month}}-{{day}}-{{slug}}"
+    summary: "{{title}}"
+    identifier_field: title
+    sortable_fields:
+      - date
+      - title
+    view_filters:
+      - label: Drafts
+        field: draft
+        pattern: true
+      - label: Published
+        field: draft
+        pattern: false
+    fields:
+      - label: Title
+        name: title
+        widget: string
+      - label: Date
+        name: date
+        widget: datetime
+        default: "{{now}}"
+        date_format: "YYYY-MM-DD"
+        time_format: false
+        picker_utc: true
+        hint: Shown on the article. The blog lists articles with the newest date first.
+      - label: Summary
+        name: summary
+        widget: text
+        hint: One or two sentences shown on the blog list and under the article title.
+      - label: Cover image
+        name: cover
+        widget: image
+        required: false
+        hint: Optional. Shown on the blog list and at the top of the article. Leave it empty if you do not have one.
+      - label: Tags
+        name: tags
+        widget: list
+        required: false
+        hint: Optional. Type short labels separated by commas, such as records, benefits.
+      - label: Body
+        name: body
+        widget: markdown
+        buttons:
+          - bold
+          - italic
+          - link
+          - heading-two
+          - heading-three
+          - quote
+          - bulleted-list
+          - numbered-list
+          - image
+        hint: The article text. You can add images with the image button. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.
+      - label: Draft
+        name: draft
+        widget: boolean
+        default: false
+        required: false
+        hint: Leave this off to publish the article. Turn it on to keep it off the live site.
