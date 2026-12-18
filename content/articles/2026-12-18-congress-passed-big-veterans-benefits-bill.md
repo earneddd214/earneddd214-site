@@ -57,6 +57,10 @@ An earlier House version of the bill included changes to how VA rates sleep apne
 - **Keep your paperwork together.** Your DD214, VA rating letters, and survivor benefit letters are the kinds of records that help show eligibility for many programs.
 - **Check official sources** like VA.gov and Congress.gov for updates on signing and start dates.
 
+## Download the full bill
+
+You can read or download the official PDF directly from Congress.gov: [Download H.R. 9237 PDF (Senate-passed version approved by the House on December 16, 2026)](https://www.congress.gov/119/bills/hr9237/BILLS-119hr9237eas.pdf).
+
 ## Sources
 
 - [Congress.gov: H.R. 9237 actions and status](https://www.congress.gov/bill/119th-congress/house-bill/9237/all-actions)
