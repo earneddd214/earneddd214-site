@@ -36,6 +36,14 @@ HOME_REST = (ROOT / "templates" / "home-rest.html").read_text(encoding="utf-8")
 # /assets/site.css. A missing URL can be any depth, so those cannot be relative.
 PUBLIC_URL = "https://earneddd214.com/"
 PROJECT_PREFIX = ""
+GOOGLE_TAG = (
+    '<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W8S3LJM9"></script>\n'
+    "<script>\n"
+    "  window.dataLayer = window.dataLayer || [];\n"
+    "  function gtag(){dataLayer.push(arguments);}\n"
+    "  gtag('js', new Date());\n"
+    "</script>"
+)
 
 PAGES = [
     {"file": "home.md", "path": "", "signup": True},
@@ -794,6 +802,14 @@ def check_colors() -> None:
             fail(f"contrast {foreground} on {background} is {ratio:.2f}, below 4.5")
 
 
+def check_google_tag(page_file: Path, text: str) -> None:
+    relative = page_file.relative_to(DIST)
+    if text.count("GTM-W8S3LJM9") != 1 or text.count(GOOGLE_TAG) != 1:
+        fail(f"{relative} must include the Google tag once")
+    if not text.startswith("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n" + GOOGLE_TAG + "\n"):
+        fail(f"{relative} must place the Google tag immediately after <head>")
+
+
 def check_images(page_file: Path, text: str) -> None:
     for src in re.findall(r'<img\b[^>]*\bsrc="([^"]*)"', text):
         if src.startswith(("http://", "https://")):
@@ -1233,9 +1249,13 @@ def build() -> None:
     for article in articles:
         built.append(DIST / "blog" / str(article["slug"]) / "index.html")
     built.append(DIST / "404.html")
+    built.append(DIST / "admin" / "index.html")
     signup_pages = 0
     for page_file in built:
         text = page_file.read_text(encoding="utf-8")
+        check_google_tag(page_file, text)
+        if page_file == DIST / "admin" / "index.html":
+            continue
         check_links(page_file, text)
         check_images(page_file, text)
         if "<style" in text.lower() or " style=" in text.lower():
