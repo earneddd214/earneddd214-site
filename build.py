@@ -37,11 +37,14 @@ HOME_REST = (ROOT / "templates" / "home-rest.html").read_text(encoding="utf-8")
 PUBLIC_URL = "https://earneddd214.com/"
 PROJECT_PREFIX = ""
 GOOGLE_TAG = (
-    '<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W8S3LJM9"></script>\n'
+    "<!-- Google tag (gtag.js) -->\n"
+    '<script async src="https://www.googletagmanager.com/gtag/js?id=G-55SVVH164N"></script>\n'
     "<script>\n"
     "  window.dataLayer = window.dataLayer || [];\n"
     "  function gtag(){dataLayer.push(arguments);}\n"
     "  gtag('js', new Date());\n"
+    "\n"
+    "  gtag('config', 'G-55SVVH164N');\n"
     "</script>"
 )
 
@@ -804,7 +807,9 @@ def check_colors() -> None:
 
 def check_google_tag(page_file: Path, text: str) -> None:
     relative = page_file.relative_to(DIST)
-    if text.count("GTM-W8S3LJM9") != 1 or text.count(GOOGLE_TAG) != 1:
+    if "GTM-W8S3LJM9" in text:
+        fail(f"{relative} still includes GTM-W8S3LJM9")
+    if text.count("G-55SVVH164N") != 2 or text.count(GOOGLE_TAG) != 1:
         fail(f"{relative} must include the Google tag once")
     if not text.startswith("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n" + GOOGLE_TAG + "\n"):
         fail(f"{relative} must place the Google tag immediately after <head>")
