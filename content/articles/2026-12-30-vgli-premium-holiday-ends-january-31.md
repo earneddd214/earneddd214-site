@@ -2,6 +2,7 @@
 title: "VGLI Premium Holiday Ends January 31: A Checklist Before Regular Billing Resumes"
 date: 2026-12-30
 summary: "Eligible VGLI policyholders did not owe premiums from November 1, 2026, through January 31, 2027. Here is a simple checklist for policyholders and spouses before regular billing resumes, plus the 1-year-and-120-day window to apply after separation."
+cover: /uploads/2026-12-30-vgli-premium-holiday-ends-january-31.jpg
 tags:
   - VGLI
   - life insurance

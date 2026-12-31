@@ -2,6 +2,7 @@
 title: "VA Shortened Two Major Claim Forms: What Changed on 21-526EZ and 21P-534EZ"
 date: 2026-12-30
 summary: "On December 23, 2026, VA announced shorter versions of VA Form 21-526EZ and VA Form 21P-534EZ. Here is what changed, where the evidence lists moved, and why having your DD214 ready still helps."
+cover: /uploads/2026-12-30-va-shorter-forms-21-526ez-21p-534ez.jpg
 tags:
   - VA forms
   - disability compensation

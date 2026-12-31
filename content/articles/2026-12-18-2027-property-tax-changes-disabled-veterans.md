@@ -2,6 +2,7 @@
 title: "2027 Property Tax Changes for Disabled Veterans: What to Check in Your State"
 date: 2026-12-18
 summary: "Several states changed property tax breaks for disabled veterans starting in 2027. Some changes are automatic. Others need a new form, and the deadlines can be close."
+cover: /uploads/2026-12-18-2027-property-tax-changes-disabled-veterans.jpg
 tags:
   - state benefits
   - property tax
