@@ -687,7 +687,7 @@ a:hover {
 }
 
 .latest-list .article-card.has-cover {
-  grid-template-columns: 8.5rem 1fr;
+  grid-template-columns: 1fr;
 }
 
 .article-card-media {
@@ -703,7 +703,16 @@ a:hover {
 }
 
 .latest-list .article-card-media {
-  min-height: 6.5rem;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  width: 100%;
+}
+
+.latest-list .article-card-body > p:not(.article-date) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 .article-card-media img {
@@ -956,15 +965,21 @@ a:hover {
 }
 
 .latest-list .article-card,
+.latest-list .article-card.has-cover,
 .article-list .article-card {
   grid-template-columns: 1fr;
 }
 
-.latest-list .article-card-media,
 .article-list .article-card-media,
-.latest-list .article-card-header,
-.article-list .article-card-header {
+.article-list .article-card-header,
+.latest-list .article-card-header {
   min-height: 8.5rem;
+}
+
+.latest-list .article-card-media {
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  width: 100%;
 }
 
 .request-links {
@@ -1096,6 +1111,7 @@ a:hover {
   .latest-list .article-card-header {
     aspect-ratio: 16 / 9;
     min-height: 0;
+    width: 100%;
   }
 
   .hero h1 {
