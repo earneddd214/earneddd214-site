@@ -608,38 +608,10 @@ h2::before {
   outline-offset: 3px;
 }
 
-.signup {
-  max-width: 36rem;
-}
-
-.signup-form {
-  display: grid;
-  gap: 0.55rem;
-}
-
-label {
-  font-weight: 700;
-}
-
-input,
 button {
   font: inherit;
   min-height: 2.75rem;
   padding: 0.45rem 0.7rem;
-}
-
-input:disabled,
-.signup button:disabled {
-  color: var(--text);
-  background: var(--control-bg);
-  border: 1px solid var(--control-border);
-  opacity: 1;
-  cursor: not-allowed;
-}
-
-input::placeholder {
-  color: var(--muted);
-  opacity: 1;
 }
 
 .site-footer {

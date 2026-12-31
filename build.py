@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
 DIST = ROOT / "dist"
 TEMPLATE = (ROOT / "templates" / "page.html").read_text(encoding="utf-8")
-SIGNUP = (ROOT / "templates" / "signup.html").read_text(encoding="utf-8")
 HERO = (ROOT / "templates" / "hero.html").read_text(encoding="utf-8")
 HOME_FEATURES = (ROOT / "templates" / "home-features.html").read_text(encoding="utf-8")
 HOME_REST = (ROOT / "templates" / "home-rest.html").read_text(encoding="utf-8")
@@ -49,10 +48,10 @@ GOOGLE_TAG = (
 )
 
 PAGES = [
-    {"file": "home.md", "path": "", "signup": True},
-    {"file": "what-is-a-dd214.md", "path": "what-is-a-dd214/", "signup": False},
-    {"file": "request-a-copy.md", "path": "request-a-copy/", "signup": False},
-    {"file": "about.md", "path": "about/", "signup": False},
+    {"file": "home.md", "path": ""},
+    {"file": "what-is-a-dd214.md", "path": "what-is-a-dd214/"},
+    {"file": "request-a-copy.md", "path": "request-a-copy/"},
+    {"file": "about.md", "path": "about/"},
 ]
 
 ALLOWED_TAGS = {
@@ -353,7 +352,6 @@ def page_html(
     home_stories: str,
     footer_nav: str,
     body: str,
-    signup: str,
 ) -> str:
     values = {
         "SUMMARY": html.escape(summary),
@@ -370,7 +368,6 @@ def page_html(
         "HOME_STORIES": home_stories,
         "FOOTER_NAV": footer_nav,
         "BODY": body,
-        "SIGNUP": signup,
     }
     output = TEMPLATE
     for key, value in values.items():
@@ -1266,7 +1263,6 @@ def build() -> None:
             home_stories=home_stories_html(articles) if is_home else "",
             footer_nav=footer_nav(nav_entries),
             body=body,
-            signup=SIGNUP if page["signup"] else "",
         )
         dest = output_file(page["path"])
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1295,7 +1291,6 @@ def build() -> None:
             home_stories="",
             footer_nav=footer_nav(nav_entries),
             body=blog_listing_body(articles),
-            signup="",
         ),
         encoding="utf-8",
     )
@@ -1325,7 +1320,6 @@ def build() -> None:
                 home_stories="",
                 footer_nav=footer_nav(nav_entries),
                 body=article_body_html(article, depth),
-                signup="",
             ),
             encoding="utf-8",
         )
@@ -1354,7 +1348,6 @@ def build() -> None:
         body='    <div class="content">\n      <p><a href="'
         + html.escape(absolute(""), quote=True)
         + '">Go to the home page</a></p>\n    </div>',
-        signup="",
     )
     (DIST / "404.html").write_text(missing, encoding="utf-8")
 
@@ -1374,7 +1367,6 @@ def build() -> None:
         built.append(DIST / "blog" / str(article["slug"]) / "index.html")
     built.append(DIST / "404.html")
     built.append(DIST / "admin" / "index.html")
-    signup_pages = 0
     for page_file in built:
         text = page_file.read_text(encoding="utf-8")
         check_google_tag(page_file, text)
@@ -1388,15 +1380,8 @@ def build() -> None:
             fail(f"{page_file.relative_to(DIST)} is missing the government-site notice")
         if "/earneddd214-site" in text or "earneddd214.github.io/earneddd214-site" in text:
             fail(f"{page_file.relative_to(DIST)} still uses the project-site path")
-        if 'id="signup-email"' in text:
-            signup_pages += 1
-            if "disabled" not in text or "Not open yet" not in text:
-                fail("signup placeholder can be submitted")
-            form = text.split("<form", 1)[1].split("</form>", 1)[0]
-            if "https://" in form:
-                fail("signup form points at an external address")
-    if signup_pages != 1:
-        fail(f"expected the signup placeholder on one page, found {signup_pages}")
+        if 'id="signup-email"' in text or "Email updates" in text:
+            fail(f"{page_file.relative_to(DIST)} still includes the email signup")
     if (DIST / "cms-auth").exists():
         fail("dist contains the OAuth proxy, which must not be published")
     published_cname = [
@@ -1411,8 +1396,17 @@ def build() -> None:
         fail("home page is missing the hero headline")
     if "Get a copy of your DD214" not in home_html or "Read the latest" not in home_html:
         fail("home page is missing the hero buttons")
-    if "Email updates are not open yet." in home_html:
-        fail("home page still has the closed email-updates line")
+    home_text = home_html.lower()
+    for phrase in (
+        "email updates",
+        "not open yet",
+        "not open",
+        "placeholder",
+        "signup-email",
+        "this signup is not open",
+    ):
+        if phrase in home_text:
+            fail(f"home page still has placeholder or not-open wording: {phrase}")
     if "placeholder standing in for contact details" in home_html:
         fail("home page still has the contact placeholder wording")
     if "There is no partner program" in home_html or "nothing to buy" in home_html:
