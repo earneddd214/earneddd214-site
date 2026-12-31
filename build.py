@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
 DIST = ROOT / "dist"
 TEMPLATE = (ROOT / "templates" / "page.html").read_text(encoding="utf-8")
-SIGNUP = (ROOT / "templates" / "signup.html").read_text(encoding="utf-8")
 HERO = (ROOT / "templates" / "hero.html").read_text(encoding="utf-8")
 HOME_FEATURES = (ROOT / "templates" / "home-features.html").read_text(encoding="utf-8")
 HOME_REST = (ROOT / "templates" / "home-rest.html").read_text(encoding="utf-8")
@@ -49,10 +48,10 @@ GOOGLE_TAG = (
 )
 
 PAGES = [
-    {"file": "home.md", "path": "", "signup": True},
-    {"file": "what-is-a-dd214.md", "path": "what-is-a-dd214/", "signup": False},
-    {"file": "request-a-copy.md", "path": "request-a-copy/", "signup": False},
-    {"file": "about.md", "path": "about/", "signup": False},
+    {"file": "home.md", "path": ""},
+    {"file": "what-is-a-dd214.md", "path": "what-is-a-dd214/"},
+    {"file": "request-a-copy.md", "path": "request-a-copy/"},
+    {"file": "about.md", "path": "about/"},
 ]
 
 ALLOWED_TAGS = {
@@ -98,7 +97,7 @@ PAGE_MARKDOWN_BUTTONS = [
     "bulleted-list",
     "numbered-list",
 ]
-ARTICLE_FIELDS = ["title", "date", "summary", "cover", "tags", "body", "draft"]
+ARTICLE_FIELDS = ["title", "date", "summary", "cover", "tags", "body", "featured", "draft"]
 
 
 def fail(message: str) -> None:
@@ -350,10 +349,9 @@ def page_html(
     heading: str,
     home_features: str,
     home_rest: str,
+    home_stories: str,
     footer_nav: str,
     body: str,
-    signup: str,
-    latest: str,
 ) -> str:
     values = {
         "SUMMARY": html.escape(summary),
@@ -367,10 +365,9 @@ def page_html(
         "HEADING": heading,
         "HOME_FEATURES": home_features,
         "HOME_REST": home_rest,
+        "HOME_STORIES": home_stories,
         "FOOTER_NAV": footer_nav,
         "BODY": body,
-        "SIGNUP": signup,
-        "LATEST": latest,
     }
     output = TEMPLATE
     for key, value in values.items():
@@ -426,6 +423,21 @@ def coerce_draft(value: object, filename: str) -> bool:
         if lowered in {"false", "no", "published", ""}:
             return False
     fail(f"{filename} has a draft value that is not yes or no")
+    raise AssertionError("unreachable")
+
+
+def coerce_featured(value: object, filename: str) -> bool:
+    if value is None or value is False:
+        return False
+    if value is True:
+        return True
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "yes", "featured"}:
+            return True
+        if lowered in {"false", "no", ""}:
+            return False
+    fail(f"{filename} has a featured value that is not yes or no")
     raise AssertionError("unreachable")
 
 
@@ -534,6 +546,7 @@ def parse_article(path: Path) -> dict[str, object]:
         "summary": plain_text(summary),
         "date": coerce_date(data.get("date"), path.name),
         "draft": coerce_draft(data.get("draft"), path.name),
+        "featured": coerce_featured(data.get("featured"), path.name),
         "cover": cover,
         "tags": coerce_tags(data.get("tags"), path.name),
         "slug": slug,
@@ -571,10 +584,11 @@ def read_articles(folder: Path | None = None) -> tuple[list[dict[str, object]], 
     return published, drafts
 
 
-def tags_html(tags: list[str]) -> str:
-    if not tags:
+def tags_html(tags: list[str], limit: int | None = None) -> str:
+    shown = tags if limit is None else tags[:limit]
+    if not shown:
         return ""
-    items = "\n".join(f"            <li>{html.escape(tag)}</li>" for tag in tags)
+    items = "\n".join(f"            <li>{html.escape(tag)}</li>" for tag in shown)
     return (
         '          <ul class="article-tags">\n'
         f"{items}\n"
@@ -582,17 +596,44 @@ def tags_html(tags: list[str]) -> str:
     )
 
 
-def article_card(article: dict[str, object], heading: str) -> str:
+def article_topic(article: dict[str, object]) -> str:
+    tags = article.get("tags")
+    if isinstance(tags, list) and tags:
+        first = tags[0]
+        if isinstance(first, str) and first.strip():
+            return first.strip()
+    return "DD214"
+
+
+def one_line_summary(summary: str) -> str:
+    text = plain_text(summary)
+    for ending in (". ", "? ", "! "):
+        if ending in text:
+            return text.split(ending, 1)[0] + ending.strip()
+    return text
+
+
+def card_header_html(article: dict[str, object], indent: str) -> str:
     cover = article["cover"]
-    cover_class = " has-cover" if cover else ""
-    media = ""
+    title = html.escape(str(article["title"]))
     if isinstance(cover, str) and cover:
         src = html.escape(cover, quote=True)
-        media = (
-            '        <span class="article-card-media">'
-            f'<img src="{src}" alt=""></span>\n'
+        return (
+            f'{indent}<span class="article-card-media">'
+            f'<img src="{src}" alt="{title}"></span>\n'
         )
-    tags = tags_html(article["tags"])  # type: ignore[arg-type]
+    topic = html.escape(article_topic(article))
+    return (
+        f'{indent}<span class="article-card-header" aria-hidden="true">'
+        f'<span class="article-card-topic">{topic}</span></span>\n'
+    )
+
+
+def article_card(article: dict[str, object], heading: str, tag_limit: int | None = None) -> str:
+    cover = article["cover"]
+    cover_class = " has-cover" if cover else " has-header"
+    media = card_header_html(article, "        ")
+    tags = tags_html(article["tags"], tag_limit)  # type: ignore[arg-type]
     tag_block = f"\n{tags}" if tags else ""
     href = html.escape(str(article["href"]), quote=True)
     title = html.escape(str(article["title"]))
@@ -612,6 +653,22 @@ def article_card(article: dict[str, object], heading: str) -> str:
         "        </div>\n"
         "      </li>"
     )
+
+
+def featured_article(articles: list[dict[str, object]]) -> dict[str, object] | None:
+    flagged = [article for article in articles if article.get("featured")]
+    if flagged:
+        return flagged[0]
+    if articles:
+        return articles[0]
+    return None
+
+
+def latest_excluding_featured(
+    articles: list[dict[str, object]], featured: dict[str, object] | None
+) -> list[dict[str, object]]:
+    featured_slug = str(featured["slug"]) if featured else ""
+    return [article for article in articles if str(article["slug"]) != featured_slug][:3]
 
 
 def blog_listing_body(articles: list[dict[str, object]]) -> str:
@@ -634,20 +691,62 @@ def blog_listing_body(articles: list[dict[str, object]]) -> str:
     )
 
 
+def featured_story_html(article: dict[str, object]) -> str:
+    href = html.escape(str(article["href"]), quote=True)
+    title = html.escape(str(article["title"]))
+    summary = html.escape(one_line_summary(str(article["summary"])))
+    published = article["date"]
+    if not isinstance(published, date):
+        fail(f"{article['source']} is missing a date")
+    date_iso = published.isoformat()
+    date_label = html.escape(format_date(published))
+    header = card_header_html(article, "        ")
+    tags = tags_html(article["tags"], 4)  # type: ignore[arg-type]
+    tag_block = f"\n{tags}" if tags else ""
+    return (
+        '    <article class="featured-story" id="featured-story" aria-labelledby="featured-story-heading">\n'
+        f"{header}"
+        '      <div class="featured-story-body">\n'
+        '        <p class="featured-kicker">Featured story</p>\n'
+        f'        <p class="article-date"><time datetime="{date_iso}">{date_label}</time></p>\n'
+        f'        <h2 id="featured-story-heading">{title}</h2>\n'
+        f"        <p>{summary}</p>{tag_block}\n"
+        f'        <p class="featured-action"><a class="button" href="{href}">Read the story</a></p>\n'
+        "      </div>\n"
+        "    </article>"
+    )
+
+
 def latest_articles_html(articles: list[dict[str, object]]) -> str:
-    chosen = articles[:3]
-    if not chosen:
+    if not articles:
         return ""
-    cards = "\n".join(article_card(article, "h3") for article in chosen)
+    cards = "\n".join(article_card(article, "h3", tag_limit=3) for article in articles)
     return (
         '    <section class="latest-articles" aria-labelledby="latest-articles-heading">\n'
-        '      <h2 id="latest-articles-heading">Latest articles</h2>\n'
+        '      <div class="latest-heading-row">\n'
+        '        <h2 id="latest-articles-heading">Latest articles</h2>\n'
+        '        <p class="latest-more"><a href="/blog/">See all articles</a></p>\n'
+        "      </div>\n"
         '      <ul class="latest-list">\n'
         f"{cards}\n"
         "      </ul>\n"
-        '      <p class="latest-more"><a href="/blog/">All articles</a></p>\n'
         "    </section>"
     )
+
+
+def home_stories_html(articles: list[dict[str, object]]) -> str:
+    featured = featured_article(articles)
+    latest = latest_excluding_featured(articles, featured)
+    if not featured and not latest:
+        return ""
+    parts = ['  <section class="home-stories">', '    <div class="wrap">']
+    if featured:
+        parts.append(featured_story_html(featured))
+    latest_html = latest_articles_html(latest)
+    if latest_html:
+        parts.append(latest_html)
+    parts.extend(["    </div>", "  </section>"])
+    return "\n".join(parts)
 
 
 def article_heading(article: dict[str, object]) -> str:
@@ -798,6 +897,11 @@ def check_colors() -> None:
         ("#1b1916", "#e7e2d8"),
         ("#3a342c", "#e7e2d8"),
         ("#1e3a5f", "#efe6d2"),
+        ("#e6dcc4", "#3f4a28"),
+        ("#2c3124", "#f3efe4"),
+        ("#2c3124", "#e6dcc4"),
+        ("#3f4a28", "#f3efe4"),
+        ("#e6dcc4", "#2c3124"),
     ]
     for foreground, background in pairs:
         ratio = contrast(foreground, background)
@@ -914,7 +1018,7 @@ def validate_cms_config() -> None:
         fail("article draft filters changed")
     fields = articles.get("fields")
     if not isinstance(fields, list) or [field.get("name") for field in fields] != ARTICLE_FIELDS:
-        fail("Articles fields must be title, date, summary, cover, tags, body, and draft")
+        fail("Articles fields must be title, date, summary, cover, tags, body, featured, and draft")
     by_name = {field["name"]: field for field in fields}
 
     def is_required(field: dict[str, object]) -> bool:
@@ -947,6 +1051,13 @@ def validate_cms_config() -> None:
         fail("article body must be required Markdown")
     if body.get("buttons") != PAGE_MARKDOWN_BUTTONS + ["image"]:
         fail("article text toolbar must match the pages, plus images")
+    featured = by_name["featured"]
+    if (
+        featured.get("widget") != "boolean"
+        or is_required(featured)
+        or featured.get("default") is not False
+    ):
+        fail("Featured must be optional and off by default")
     draft = by_name["draft"]
     if (
         draft.get("widget") != "boolean"
@@ -1059,11 +1170,16 @@ def check_article_rules() -> None:
         filled = blog_listing_body(published)
         if "empty-articles" in filled or filled.index("May note") > filled.index("March note"):
             fail("blog list order is wrong")
-        home = latest_articles_html(published)
-        if "Latest articles" not in home or "May note" not in home or "March note" not in home:
-            fail("home teaser is missing articles")
-        if latest_articles_html([]) != "":
-            fail("home teaser should be omitted when there are no articles")
+        home = home_stories_html(published)
+        if "Featured story" not in home or "May note" not in home or "March note" not in home:
+            fail("home stories are missing articles")
+        if "Read the story" not in home or "See all articles" not in home:
+            fail("home stories are missing the story links")
+        if home_stories_html([]) != "":
+            fail("home stories should be omitted when there are no articles")
+        featured = featured_article(published)
+        if not featured or featured["slug"] != "2026-05-06-newer-sample":
+            fail("newest article should be featured when none is flagged")
         bad = folder / "Bad Name.md"
         bad.write_text(
             "---\n"
@@ -1144,10 +1260,9 @@ def build() -> None:
             heading="" if is_home else heading_html(page["title"], page["summary"]),
             home_features=HOME_FEATURES if is_home else "",
             home_rest=HOME_REST if is_home else "",
+            home_stories=home_stories_html(articles) if is_home else "",
             footer_nav=footer_nav(nav_entries),
             body=body,
-            signup=SIGNUP if page["signup"] else "",
-            latest=latest_articles_html(articles) if is_home else "",
         )
         dest = output_file(page["path"])
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1173,10 +1288,9 @@ def build() -> None:
             heading=heading_html(BLOG_TITLE, BLOG_SUMMARY),
             home_features="",
             home_rest="",
+            home_stories="",
             footer_nav=footer_nav(nav_entries),
             body=blog_listing_body(articles),
-            signup="",
-            latest="",
         ),
         encoding="utf-8",
     )
@@ -1203,10 +1317,9 @@ def build() -> None:
                 heading=article_heading(article),
                 home_features="",
                 home_rest="",
+                home_stories="",
                 footer_nav=footer_nav(nav_entries),
                 body=article_body_html(article, depth),
-                signup="",
-                latest="",
             ),
             encoding="utf-8",
         )
@@ -1230,12 +1343,11 @@ def build() -> None:
         heading=heading_html("Page not found", "That address is not a page on this site."),
         home_features="",
         home_rest="",
+        home_stories="",
         footer_nav=footer_nav(nav_entries),
         body='    <div class="content">\n      <p><a href="'
         + html.escape(absolute(""), quote=True)
         + '">Go to the home page</a></p>\n    </div>',
-        signup="",
-        latest="",
     )
     (DIST / "404.html").write_text(missing, encoding="utf-8")
 
@@ -1255,7 +1367,6 @@ def build() -> None:
         built.append(DIST / "blog" / str(article["slug"]) / "index.html")
     built.append(DIST / "404.html")
     built.append(DIST / "admin" / "index.html")
-    signup_pages = 0
     for page_file in built:
         text = page_file.read_text(encoding="utf-8")
         check_google_tag(page_file, text)
@@ -1269,15 +1380,8 @@ def build() -> None:
             fail(f"{page_file.relative_to(DIST)} is missing the government-site notice")
         if "/earneddd214-site" in text or "earneddd214.github.io/earneddd214-site" in text:
             fail(f"{page_file.relative_to(DIST)} still uses the project-site path")
-        if 'id="signup-email"' in text:
-            signup_pages += 1
-            if "disabled" not in text or "Not open yet" not in text:
-                fail("signup placeholder can be submitted")
-            form = text.split("<form", 1)[1].split("</form>", 1)[0]
-            if "https://" in form:
-                fail("signup form points at an external address")
-    if signup_pages != 1:
-        fail(f"expected the signup placeholder on one page, found {signup_pages}")
+        if 'id="signup-email"' in text or "Email updates" in text:
+            fail(f"{page_file.relative_to(DIST)} still includes the email signup")
     if (DIST / "cms-auth").exists():
         fail("dist contains the OAuth proxy, which must not be published")
     published_cname = [
@@ -1288,10 +1392,40 @@ def build() -> None:
     if published_cname != ["earneddd214.com"]:
         fail("the Pages artifact is missing CNAME at its root")
     home_html = (DIST / "index.html").read_text(encoding="utf-8")
-    if "There is no partner program" not in home_html:
-        fail("home page is missing its edited text")
+    if "Your DD214, explained in plain words." not in home_html:
+        fail("home page is missing the hero headline")
+    if "Get a copy of your DD214" not in home_html or "Read the latest" not in home_html:
+        fail("home page is missing the hero buttons")
+    home_text = home_html.lower()
+    for phrase in (
+        "email updates",
+        "not open yet",
+        "not open",
+        "placeholder",
+        "signup-email",
+        "this signup is not open",
+    ):
+        if phrase in home_text:
+            fail(f"home page still has placeholder or not-open wording: {phrase}")
+    if "placeholder standing in for contact details" in home_html:
+        fail("home page still has the contact placeholder wording")
+    if "There is no partner program" in home_html or "nothing to buy" in home_html:
+        fail("home page still has the partner-program paragraph")
+    if home_html.count("What is here") != 1:
+        fail("home page should show What is here once")
+    if home_html.count('id="request-teaser-heading">How to request a copy</h2>') != 1:
+        fail("home page should show How to request a copy once")
     if 'href="/request-a-copy/"' not in home_html or "How to request a copy" not in home_html:
         fail("home page is missing the request-a-copy link")
+    for official in (
+        "https://www.archives.gov/veterans/military-service-records",
+        "https://www.archives.gov/veterans/military-service-records/standard-form-180",
+        "https://www.archives.gov/personnel-records-center/dd-214",
+        "https://www.va.gov/records/get-military-service-records/",
+        "https://milconnect.dmdc.osd.mil/milconnect/",
+    ):
+        if official not in home_html:
+            fail(f"home page is missing official request link {official}")
     if 'src="/assets/logo-mark.svg"' not in home_html or 'href="/"' not in home_html:
         fail("home page logo is not a root-relative link")
     admin_config = (DIST / "admin" / "config.yml").read_text(encoding="utf-8")
@@ -1315,15 +1449,31 @@ def build() -> None:
         positions = [blog_page.index(str(article["href"])) for article in articles]
         if positions != sorted(positions):
             fail("blog list is not newest first")
-        if "Latest articles" not in home_html:
+        featured = featured_article(articles)
+        latest = latest_excluding_featured(articles, featured)
+        if not featured or "Featured story" not in home_html or "Read the story" not in home_html:
+            fail("home page is missing the featured story")
+        if str(featured["href"]) not in home_html.split('id="featured-story"', 1)[1].split("</article>", 1)[0]:
+            fail("home featured story does not link to the featured article")
+        if latest and "Latest articles" not in home_html:
             fail("home page is missing the latest articles teaser")
-        teaser = home_html.split('id="latest-articles-heading"', 1)[1].split("</section>", 1)[0]
-        for article in articles[:3]:
-            if str(article["href"]) not in teaser:
-                fail("home teaser is missing an article")
-        for article in articles[3:]:
-            if str(article["href"]) in teaser:
-                fail("home teaser lists more than three articles")
+        if latest:
+            teaser = home_html.split('id="latest-articles-heading"', 1)[1].split("</section>", 1)[0]
+            if str(featured["href"]) in teaser:
+                fail("home teaser repeats the featured article")
+            for article in latest:
+                if str(article["href"]) not in teaser:
+                    fail("home teaser is missing an article")
+            leftover = [
+                article
+                for article in articles
+                if article is not featured and article not in latest
+            ]
+            for article in leftover:
+                if str(article["href"]) in teaser:
+                    fail("home teaser lists more than three articles")
+            if "See all articles" not in home_html or 'href="/blog/"' not in home_html:
+                fail("home page is missing the See all articles link")
     for article in articles:
         page_text = (DIST / "blog" / str(article["slug"]) / "index.html").read_text(encoding="utf-8")
         if str(article["title"]) not in page_text or str(article["summary"]) not in page_text:

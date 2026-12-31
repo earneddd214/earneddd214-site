@@ -2,6 +2,7 @@
 title: "Military Records Taking Too Long? What an October 2026 Federal Audit Found, and How to Request Your DD214"
 date: 2026-12-26
 summary: "An October 16, 2026 federal audit found staffing shortages and separate computer systems are slowing military records requests. Here are the free, official ways to request your DD214 and what to do if your need is urgent."
+cover: /uploads/2026-12-26-military-records-delays-gao-audit-request-dd214.jpg
 tags:
   - DD214
   - military records

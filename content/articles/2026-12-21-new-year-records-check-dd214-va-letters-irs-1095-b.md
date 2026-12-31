@@ -2,6 +2,7 @@
 title: "New Year Records Check: How to Get Your DD214, VA Benefit Letters, and IRS 1095-B Before Tax Season"
 date: 2026-12-21
 summary: "Start the new year ready for tax season, loans, and state benefits. Learn how to check your DD214 copy and download free VA benefit letters and IRS Form 1095-B on VA.gov."
+cover: /uploads/2026-12-21-new-year-records-check-dd214-va-letters-irs-1095-b.jpg
 tags:
   - DD214
   - VA benefit letters

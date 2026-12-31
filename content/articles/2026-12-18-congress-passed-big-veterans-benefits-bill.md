@@ -2,6 +2,7 @@
 title: "Congress Passed a Big Veterans Benefits Bill. Here’s What It Would Change"
 date: 2026-12-18
 summary: "The Major Richard Star Take Care of America’s Veterans Act passed the House on December 16. It is not law yet. Here’s a plain look at what it covers and what to watch for next."
+cover: /uploads/2026-12-18-congress-passed-big-veterans-benefits-bill.jpg
 tags:
   - VA benefits
   - veterans legislation

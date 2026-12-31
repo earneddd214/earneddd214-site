@@ -23,3 +23,5 @@ Teammates can edit the Markdown files in a browser at `/admin/` once the login s
 ## Blog
 
 Articles are Markdown files in [`content/articles/`](content/articles/). The listing is at `/blog/`. In the editor, leave Draft off to publish an article. Turn Draft on to keep that file off the site. A published article shows up on the next deploy, with no change to the build.
+
+The home page shows one featured story, then the three newest other articles. To choose the featured story, set `featured: true` in that article’s front matter, or turn on Featured in the editor. Turn Featured off on every other article. If more than one published article is featured, the site uses the newest one. If none is featured, the site uses the newest published article.

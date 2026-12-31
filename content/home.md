@@ -1,7 +1,7 @@
 ---
 title: Earned DD214
 nav: Home
-summary: General information about the DD214 for veterans, service members, and the people close to them.
+summary: Plain-language, general DD214 information for veterans, service members, Guard and Reserve, and families.
 ---
 
 A DD214 is DD Form 214, Certificate of Release or Discharge from Active Duty. It is the separation document used in recent years when a service member is released from a period of active duty. It is a summary of that service.
@@ -15,12 +15,3 @@ This site is a plain-language guide to that document, with links to the official
 - Spouses and family members
 - National Guard and Reserve members
 - Caregivers, survivors, and other people helping a veteran
-
-## What is here
-
-- [What a DD214 is](/what-is-a-dd214/)
-- [How to request a copy](/request-a-copy/)
-
-More general information will be added over time. Email updates are not open yet.
-
-Veteran-owned businesses that may want to take part later can check back. There is no partner program, and there is nothing to buy.

@@ -2,6 +2,7 @@
 title: "2027 VA Benefit Increase: What the 3.6% Cost-of-Living Adjustment Means for Your Dec. 31 Payment"
 date: 2026-12-21
 summary: "VA benefits are rising 3.6% for 2027, with the first higher payment scheduled for December 31, 2026. See which benefits increase, sample 2027 rates, and why you do not need to file a form."
+cover: /uploads/2026-12-21-2027-va-benefit-increase-3-6-cola-dec-31-payment.jpg
 tags:
   - VA benefits
   - 2027 COLA

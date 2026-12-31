@@ -2,6 +2,7 @@
 title: "How Your DD214 Opens the Door to VA Benefits"
 date: 2026-12-17
 summary: "Your DD214 is the record VA uses to see your service and how it ended. Here is which VA benefits ask for it, why your character of discharge matters, and how to get a copy if yours is lost."
+cover: /uploads/2026-12-17-dd214-opens-door-to-va-benefits.jpg
 tags:
   - VA benefits
   - DD214

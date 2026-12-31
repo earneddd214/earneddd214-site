@@ -25,15 +25,12 @@ Editors change Markdown in [`content/`](content/), not the HTML. The dashboard i
 
 The dashboard lists four pages: Home, What is a DD214, How to request a copy, and About and contact. Each page has a title, a navigation label, a short summary, and the body. Page addresses stay fixed. The dashboard cannot add another one of these pages.
 
-The dashboard also lists Articles. An editor can add, edit, and delete articles there. Each article has a title, a date, a short summary, an optional cover image, optional tags, and the body. Saving an article commits a Markdown file under `content/articles/`. The next Pages build lists published articles on `/blog/`, newest first. Leave Draft off to publish. Turn Draft on to keep that article off the site. A draft is still in the dashboard, and it is not a page visitors can open.
+The dashboard also lists Articles. An editor can add, edit, and delete articles there. Each article has a title, a date, a short summary, an optional cover image, optional tags, the body, an optional Featured switch, and Draft. Saving an article commits a Markdown file under `content/articles/`. The next Pages build lists published articles on `/blog/`, newest first. Leave Draft off to publish. Turn Draft on to keep that article off the site. A draft is still in the dashboard, and it is not a page visitors can open. Turn Featured on for the article that should appear as the large story on the home page.
 
 These are not in the dashboard, so an editor cannot change them there:
 
 - [`assets/site.css`](assets/site.css), the only stylesheet
-- [`templates/page.html`](templates/page.html), including the “not an official government site” notice, the footer, and the email signup
-- [`templates/signup.html`](templates/signup.html), the signup that collects nothing
-
-The signup stays disabled on purpose. Publishing from the dashboard cannot turn it into a working form.
+- [`templates/page.html`](templates/page.html), including the “not an official government site” notice and the footer
 
 Decap requires a media folder, so the config names `uploads/`. The page editor's text toolbar has no image button. If an image is typed into a page anyway, the build removes it. An article can have a cover image, and the article toolbar can insert images. Those files are published from `uploads/`. Uploaded images are not a way to change the stylesheet.
 
