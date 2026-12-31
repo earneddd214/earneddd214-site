@@ -196,6 +196,12 @@ collections:
           - numbered-list
           - image
         hint: The article text. You can add images with the image button. For a section heading, start a line with ##. To link to another page on this site, use a root path such as /about/.
+      - label: Featured
+        name: featured
+        widget: boolean
+        default: false
+        required: false
+        hint: Turn this on for the one article that should appear as the large featured story on the home page. If more than one is on, the newest featured article is used.
       - label: Draft
         name: draft
         widget: boolean

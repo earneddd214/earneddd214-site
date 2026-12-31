@@ -8,6 +8,7 @@ tags:
   - survivors
   - DD214
   - DIC
+featured: true
 draft: false
 ---
 
